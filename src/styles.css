@@ -1,0 +1,9 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1d232a;
+  background: #fbf8f1;
+}
+
+[lang='he'] {
+  font-family: 'Noto Sans Hebrew', 'Arial Hebrew', sans-serif;
+}

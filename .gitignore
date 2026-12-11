@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+_memory/work/hooks/
+_kit/
+_memory/.index/
+_memory/raw/
+_memory/work/

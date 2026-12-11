@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "agent-kit": {
+      "commit": "5f56851b89b5188b39dc6e5c02383982f4664283",
+      "computedHash": "6bd5b0b9a031f8aab34b91518c544cb3a45216c6596535adca891300d30c0847",
+      "skillPath": "skills/agent-kit/SKILL.md",
+      "source": "kdcllc/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
