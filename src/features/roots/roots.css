@@ -1,0 +1,119 @@
+/* Roots list and root page. Logical properties only (docs/HEBREW.md, "Rendering"). */
+
+.root-search {
+  margin-block-end: 1rem;
+}
+
+.root-search label {
+  font-weight: 600;
+}
+
+.root-search .inline-form {
+  margin-block: 0.25rem;
+}
+
+.root-help {
+  color: var(--muted);
+  font-size: 0.95rem;
+  margin-block: 0.25rem;
+}
+
+.root-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.root-item {
+  border-block-end: 1px solid var(--border);
+}
+
+.root-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1rem;
+  padding-block: 0.5rem;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.root-link .root-letters {
+  color: var(--accent);
+  min-inline-size: 5rem;
+}
+
+.root-count,
+.root-meaning {
+  color: var(--muted);
+}
+
+.root-head {
+  margin-block-end: 0.5rem;
+}
+
+.root-head .root-kicker {
+  font-size: 1rem;
+  color: var(--muted);
+  margin-block: 0;
+}
+
+.root-head .root-title {
+  margin-block: 0;
+}
+
+.root-meaning-line {
+  font-size: 1.2rem;
+  margin-block: 0.25rem 0;
+}
+
+.seed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.seed-item {
+  padding-block: 0.75rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.seed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.seed-english {
+  font-weight: 600;
+}
+
+.seed-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.125rem 1rem;
+  margin-block: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.seed-details dt {
+  color: var(--muted);
+}
+
+.seed-details dd {
+  margin: 0;
+}
+
+.seed-details-row {
+  display: contents;
+}
+
+.seed-learned {
+  display: inline-block;
+  padding-block: 0.125rem;
+}
+
+.seed-add {
+  margin-block-start: 0.25rem;
+}
