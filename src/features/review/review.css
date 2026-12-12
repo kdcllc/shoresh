@@ -1,0 +1,85 @@
+/* Review screen. Logical properties only (docs/HEBREW.md, "Rendering"). */
+
+.review-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding-block: 1.25rem;
+  padding-inline: 1rem;
+  margin-block-start: 1rem;
+  text-align: center;
+}
+
+.review-progress,
+.review-direction,
+.review-hint {
+  color: var(--muted);
+  margin-block: 0 0.5rem;
+  font-size: 0.95rem;
+}
+
+.review-prompt {
+  min-block-size: 5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-block: 0.5rem 1rem;
+}
+
+.review-prompt .review-hebrew,
+.review-answer .review-hebrew {
+  font-size: 2.25rem;
+  margin-block: 0;
+}
+
+.review-prompt .review-english {
+  font-size: 1.5rem;
+  margin-block: 0;
+}
+
+.review-answer {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 1rem;
+  margin-block-end: 1rem;
+}
+
+.review-answer p {
+  margin-block: 0 0.35rem;
+}
+
+.review-translit {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.review-grades {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-block-end: 0.75rem;
+}
+
+.review-grades .button {
+  min-block-size: 3rem;
+  justify-content: center;
+}
+
+.review-grades .grade-again {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.review-grades .grade-good {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.review-actions .button {
+  min-inline-size: 10rem;
+  min-block-size: 3rem;
+}
+
+.review-empty {
+  margin-block-start: 1rem;
+}

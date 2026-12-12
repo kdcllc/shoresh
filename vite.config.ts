@@ -18,6 +18,7 @@ export default defineConfig({
         start_url: '/',
         scope: '/',
         display: 'standalone',
+        categories: ['education'],
         background_color: '#fbf8f1',
         theme_color: '#1f4e79',
         icons: [
@@ -29,6 +30,8 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,json}'],
         navigateFallback: '/index.html',
+        // The Azure Static Web Apps hosting config is served by the host, never precached.
+        globIgnores: ['staticwebapp.config.json'],
       },
     }),
   ],
