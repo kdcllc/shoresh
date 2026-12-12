@@ -36,6 +36,10 @@ Notes:
 - `Word.root` holds bare root letters (see `docs/HEBREW.md`); `[learnerId+root]` serves
   the root page.
 - `[learnerId+dueAt]` serves the due-review query.
+- Words added by **Import words** (see `docs/IMPORT.md`) store the source chosen on the
+  import screen (`Pealim`, `Duolingo`, or the name typed for Other) in `Word.source`; with
+  Other and no name, `source` is left unset. The import adds each word and its two review
+  states like any other word; no extra fields or tables are used.
 - Dates (`createdAt`, `updatedAt`, `dueAt`, `lastReviewedAt`, `exportedAt`) are ISO 8601
   strings.
 
