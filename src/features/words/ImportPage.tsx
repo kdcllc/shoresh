@@ -38,6 +38,8 @@ type SourceChoice = 'Pealim' | 'Duolingo' | 'Other';
 
 interface Preview {
   learnerId: string;
+  /** The text the preview was parsed from. */
+  text: string;
   format: ImportFormat;
   truncated: boolean;
   rows: PlannedRow[];
@@ -79,9 +81,15 @@ export function ImportPage() {
   const [busy, setBusy] = useState(false);
 
   const learnerId = learner?.id;
-  // A preview belongs to the learner it was planned for; switching learner hides it.
-  const shown = preview !== null && preview.learnerId === learnerId ? preview : null;
+  // A preview belongs to the learner and the text it was planned for; switching
+  // learner or changing the text hides it, so Import never saves rows from older text.
+  const shown = preview !== null && preview.learnerId === learnerId && preview.text === text ? preview : null;
   const chosen = shown ? shown.rows.filter((row, i) => row.status === 'new' && included.has(i)) : [];
+
+  function changeText(next: string) {
+    setText(next);
+    setPreview(null);
+  }
 
   function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
     const html = e.clipboardData.getData('text/html');
@@ -92,23 +100,28 @@ export function ImportPage() {
     const el = e.currentTarget;
     const start = el.selectionStart ?? text.length;
     const end = el.selectionEnd ?? start;
-    setText(text.slice(0, start) + tsv + text.slice(end));
+    changeText(text.slice(0, start) + tsv + text.slice(end));
   }
 
   async function onFile(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
+    const input = e.target;
+    const file = input.files?.[0];
     if (!file) return;
     setAdded(null);
-    if (file.size > MAX_FILE_BYTES) {
-      setError('That file is over 1 MB.');
-      return;
-    }
+    setPreview(null);
     try {
+      if (file.size > MAX_FILE_BYTES) {
+        setError('That file is over 1 MB.');
+        return;
+      }
       const content = await readFileText(file);
-      setText(content);
+      changeText(content);
       setError(null);
     } catch (err) {
       setError(`Could not read the file: ${errorText(err)}`);
+    } finally {
+      // Clear the input so choosing the same file again fires onChange.
+      input.value = '';
     }
   }
 
@@ -124,7 +137,7 @@ export function ImportPage() {
       rows.forEach((row, i) => {
         if (row.status === 'new') newRows.add(i);
       });
-      setPreview({ learnerId, format: parsed.format, truncated: parsed.truncated, rows });
+      setPreview({ learnerId, text, format: parsed.format, truncated: parsed.truncated, rows });
       setIncluded(newRows);
     } catch (err) {
       setPreview(null);
@@ -198,7 +211,7 @@ export function ImportPage() {
           dir="auto"
           rows={8}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => changeText(e.target.value)}
           onPaste={onPaste}
         />
       </div>

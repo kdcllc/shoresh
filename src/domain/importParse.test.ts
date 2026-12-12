@@ -345,6 +345,22 @@ describe('parseImport: csv', () => {
     expect(result.rows).toEqual([{ line: 2, hebrew: 'תַּפּוּז', english: 'orange' }]);
   });
 
+  it('splits Latin transliteration off the Hebrew cell, and keeps a filled transliteration column', () => {
+    const text = [
+      'hebrew,english,transliteration',
+      'שָׁלוֹם shalom,hello,',
+      'תּוֹדָה toda,thanks,todah',
+      'בֹּקֶר טוֹב,good morning,',
+    ].join('\n');
+    const result = parseImport(text);
+    expect(result.format).toBe('csv');
+    expect(result.rows).toEqual([
+      { line: 2, hebrew: 'שָׁלוֹם', english: 'hello', transliteration: 'shalom' },
+      { line: 3, hebrew: 'תּוֹדָה', english: 'thanks', transliteration: 'todah' },
+      { line: 4, hebrew: 'בֹּקֶר טוֹב', english: 'good morning' },
+    ]);
+  });
+
   it('marks csv problem rows', () => {
     const rows = parseImport('hebrew,english\n,dog\nחָתוּל,').rows;
     expect(rows[0]).toMatchObject({ problem: 'No Hebrew' });
@@ -374,6 +390,11 @@ describe('parseImport: tsv', () => {
       { line: 3, hebrew: 'תּוֹדָה', root: 'ידה', english: 'thanks' },
     ]);
   });
+
+  it('splits Latin transliteration off a tsv Hebrew cell', () => {
+    const [row] = parseImport('hebrew\tenglish\nמַיִם mayim\twater').rows;
+    expect(row).toEqual({ line: 2, hebrew: 'מַיִם', english: 'water', transliteration: 'mayim' });
+  });
 });
 
 describe('parseImport: lines', () => {
@@ -401,6 +422,21 @@ describe('parseImport: lines', () => {
   it('splits on the highest-priority separator present, not the first in the line', () => {
     const [row] = parseImport('to write, to compose - לִכְתֹּב').rows;
     expect(row).toEqual({ line: 1, hebrew: 'לִכְתֹּב', english: 'to write, to compose' });
+  });
+
+  it.each([
+    ['שָׁלוֹם shalom - hello', 'שָׁלוֹם', 'shalom', 'hello'],
+    ['hello - שָׁלוֹם shalom', 'שָׁלוֹם', 'shalom', 'hello'],
+    ['בֵּית סֵפֶר beit sefer\tschool', 'בֵּית סֵפֶר', 'beit sefer', 'school'],
+  ])('splits Latin transliteration off the Hebrew side of %j', (text, hebrew, transliteration, english) => {
+    const result = parseImport(text);
+    expect(result.format).toBe('lines');
+    expect(result.rows).toEqual([{ line: 1, hebrew, transliteration, english }]);
+  });
+
+  it('splits transliteration off a line with no English', () => {
+    const [row] = parseImport('מַיִם mayim').rows;
+    expect(row).toEqual({ line: 1, hebrew: 'מַיִם', transliteration: 'mayim', english: '', problem: 'No English' });
   });
 
   it('collapses English whitespace and keeps Hebrew as pasted', () => {

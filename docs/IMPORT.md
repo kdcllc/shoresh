@@ -57,8 +57,10 @@ Word	Root	Part of speech	Meaning
 
 The transliteration after the Hebrew (`cheder`) goes into the word's transliteration,
 not into its Hebrew. The part of speech gives the binyan of a verb (`pa'al`) and the
-gender of a noun (`masculine`) when it names them. The header row may be left out: a
-table whose second column holds a root on at least half of its rows is still recognised.
+gender of a noun (`masculine`) when it names them. When the Word cell gives two
+spellings joined by `~` (`חֹדֶשׁ ~ חוֹדֶשׁ chodesh`), only the first is kept. The header
+row may be left out: a table whose rows have 4 tab-separated cells, and whose second
+column holds a root on at least half of its rows, is still recognised.
 
 ### 2. Pealim search results
 
@@ -103,6 +105,10 @@ Hebrew,English,Root,Part of speech,Gender,Tags
 A tab-separated file works the same way, with tabs between the cells instead of commas.
 Spreadsheet programs can save either kind.
 
+When a Hebrew cell has Latin transliteration after the Hebrew (`חֶדֶר cheder`), the
+Latin part is split off into the transliteration, as in a Pealim table. A filled
+`Transliteration` cell on the same row wins over it.
+
 ### 4. A plain word list
 
 One word per line, Hebrew and English joined by ` - ` (space, hyphen, space), ` – `,
@@ -114,8 +120,13 @@ strong = חָזָק
 רָקַד, to dance
 ```
 
-Shoresh splits each line at the first joiner it finds, trying ` - ` before the comma, so
-use ` - ` when the meaning itself has commas: `רָקַד - to dance, to move`.
+Shoresh tries the joiners in a fixed order: a tab, ` - `, ` – `, ` = `, `=`, a comma,
+then a colon. It splits the line at the first one in that order that the line contains,
+so use ` - ` when the meaning itself has commas: `רָקַד - to dance, to move`.
+
+Latin transliteration after the Hebrew is split off the same way as in a Pealim table:
+`שָׁלוֹם shalom - hello` gives the Hebrew `שָׁלוֹם`, the transliteration `shalom` and the
+English `hello`.
 
 ## How to copy from Pealim
 
@@ -148,7 +159,8 @@ To give the words tags, use a CSV with a `Tags` column instead.
 ## What Shoresh fills in and keeps
 
 - Hebrew is kept exactly as you pasted it, niqqud included. The speaker mark 🔊 and
-  invisible direction marks are removed.
+  invisible direction marks are removed, and Latin transliteration after the Hebrew is
+  moved to the transliteration.
 - When a row has no root, part of speech, gender or binyan, and its Hebrew matches a
   word in Shoresh's built-in word list, the missing details are filled from that list.
   A row with no part of speech and no match is saved as "other".

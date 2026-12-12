@@ -73,6 +73,16 @@ function splitWordCell(cell: string): { hebrew: string; transliteration?: string
   return transliteration === '' ? { hebrew } : { hebrew, transliteration };
 }
 
+/**
+ * Word-list and CSV/TSV Hebrew cell: split like a Pealim word cell when Latin
+ * transliteration follows the Hebrew (`שָׁלוֹם shalom`); otherwise the trimmed
+ * cell is kept as pasted.
+ */
+function splitHebrewCell(cell: string): { hebrew: string; transliteration?: string } {
+  const split = splitWordCell(cell);
+  return split.transliteration ? split : { hebrew: cell.trim() };
+}
+
 /** Sets `problem` when the row lacks Hebrew letters or English text. */
 function finishRow(row: ImportRow): ImportRow {
   if (!hasHebrew(row.hebrew)) row.problem = 'No Hebrew';
@@ -413,9 +423,10 @@ function rowFromColumns(cells: string[], fields: ReadonlyMap<Field, number>, lin
     return index === undefined ? '' : (cells[index] ?? '');
   };
 
-  const row: ImportRow = { line, hebrew: get('hebrew').trim(), english: cleanEnglish(get('english')) };
+  const cell = splitHebrewCell(get('hebrew'));
+  const row: ImportRow = { line, hebrew: cell.hebrew, english: cleanEnglish(get('english')) };
 
-  const transliteration = get('transliteration').trim();
+  const transliteration = get('transliteration').trim() || cell.transliteration;
   if (transliteration) row.transliteration = transliteration;
   const root = parseRoot(get('root'));
   if (root) row.root = root;
@@ -477,15 +488,18 @@ function parseLines(lines: string[]): ImportRow[] {
       return;
     }
     const separator = LINE_SEPARATORS.find((s) => text.includes(s));
-    if (separator === undefined) {
-      rows.push(finishRow({ line, hebrew: text.trim(), english: '' }));
-      return;
+    let hebrewSide = text;
+    let englishSide = '';
+    if (separator !== undefined) {
+      const at = text.indexOf(separator);
+      const left = text.slice(0, at);
+      const right = text.slice(at + separator.length);
+      [hebrewSide, englishSide] = hasHebrew(left) ? [left, right] : [right, left];
     }
-    const at = text.indexOf(separator);
-    const left = text.slice(0, at);
-    const right = text.slice(at + separator.length);
-    const [hebrewSide, englishSide] = hasHebrew(left) ? [left, right] : [right, left];
-    rows.push(finishRow({ line, hebrew: hebrewSide.trim(), english: cleanEnglish(englishSide) }));
+    const { hebrew, transliteration } = splitHebrewCell(hebrewSide);
+    const row: ImportRow = { line, hebrew, english: cleanEnglish(englishSide) };
+    if (transliteration) row.transliteration = transliteration;
+    rows.push(finishRow(row));
   });
   return rows;
 }

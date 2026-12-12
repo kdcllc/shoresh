@@ -243,6 +243,38 @@ describe('ImportPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('hides the preview and the Import button when the text is edited after Preview', async () => {
+    const user = await renderApp();
+    await pasteText(user, `${KELEV} - dog`);
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByRole('button', { name: 'Import 1 word' })).toBeEnabled();
+
+    await user.type(textarea(), `\n${HATUL} - cat`);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Format:/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(await screen.findByRole('button', { name: 'Import 2 words' })).toBeEnabled();
+  });
+
+  it('reads the same file again when it is chosen twice, and hides the earlier preview', async () => {
+    const user = await renderApp();
+    const content = `${KELEV} - dog`;
+    const file = textFile(content, 'words.txt');
+    const input = screen.getByLabelText('Or choose a file');
+    await user.upload(input, file);
+    await waitFor(() => expect(textarea()).toHaveValue(content));
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await screen.findByRole('table');
+
+    await user.upload(input, file);
+    await waitFor(() => expect(file.text).toHaveBeenCalledTimes(2));
+    expect(textarea()).toHaveValue(content);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Import \d/ })).not.toBeInTheDocument();
+  });
+
   it('shows "Showing the first 2,000 rows." for a 2,001-line paste', async () => {
     const user = await renderApp();
     const lines = Array.from({ length: 2001 }, (_, i) => `${KELEV} - dog ${i + 1}`).join('\n');
