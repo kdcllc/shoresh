@@ -7,6 +7,7 @@ import { RootsPage } from './features/roots/RootsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { StoriesPage } from './features/stories/StoriesPage';
 import { WordDetailPage } from './features/words/WordDetailPage';
+import { ImportPage } from './features/words/ImportPage';
 import { WordForm } from './features/words/WordForm';
 import { WordsPage } from './features/words/WordsPage';
 import { AppStateProvider } from './state/AppState';
@@ -47,6 +48,7 @@ export function App({ router = 'browser', initialPath = '/' }: AppProps = {}) {
             <Routes>
               <Route path="/" element={<WordsPage />} />
               <Route path="/words/new" element={<WordForm />} />
+              <Route path="/words/import" element={<ImportPage />} />
               <Route path="/words/:id" element={<WordDetailPage />} />
               <Route path="/review" element={<ReviewPage />} />
               <Route path="/roots" element={<RootsPage />} />

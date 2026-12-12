@@ -42,9 +42,14 @@ export function WordsPage() {
     <section className="words-page">
       <div className="page-head">
         <h1>Words</h1>
-        <Link to="/words/new" className="button primary">
-          Add word
-        </Link>
+        <div className="page-head-actions">
+          <Link to="/words/import" className="button">
+            Import words
+          </Link>
+          <Link to="/words/new" className="button primary">
+            Add word
+          </Link>
+        </div>
       </div>
 
       <div className="field">
