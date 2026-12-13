@@ -226,6 +226,14 @@ export async function dueReviews(learnerId: string, now: Date, limit = 20): Prom
     .toArray();
 }
 
+/** How many of the learner's review states are due at or before `now` (same boundary as `dueReviews`, no limit). */
+export async function countDueReviews(learnerId: string, now: Date): Promise<number> {
+  return db.reviews
+    .where('[learnerId+dueAt]')
+    .between([learnerId, Dexie.minKey], [learnerId, now.toISOString()], true, true)
+    .count();
+}
+
 export async function saveReview(state: ReviewState): Promise<void> {
   await db.reviews.put(state);
 }
