@@ -8,14 +8,14 @@ from PIL import Image, ImageDraw, ImageFont
 
 OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-BLUE, CREAM, GOLD = (31, 78, 121), (251, 248, 241), (224, 181, 74)
+OLIVE, CREAM, GOLD = (70, 88, 42), (245, 238, 225), (242, 207, 126)
 
 
 def draw(size: int, maskable: bool) -> Image.Image:
-    img = Image.new("RGB" if maskable else "RGBA", (size, size), BLUE if maskable else (0, 0, 0, 0))
+    img = Image.new("RGB" if maskable else "RGBA", (size, size), OLIVE if maskable else (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     if not maskable:
-        d.rounded_rectangle([0, 0, size - 1, size - 1], radius=size // 5, fill=BLUE)
+        d.rounded_rectangle([0, 0, size - 1, size - 1], radius=size // 5, fill=OLIVE)
     scale = 0.62 if maskable else 0.8  # maskable keeps the art inside the safe zone
     font = ImageFont.truetype(FONT, int(size * 0.36 * scale))
     text = "שרש"

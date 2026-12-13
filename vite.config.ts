@@ -19,8 +19,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         categories: ['education'],
-        background_color: '#fbf8f1',
-        theme_color: '#1f4e79',
+        background_color: '#f5eee1',
+        theme_color: '#f5eee1',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
