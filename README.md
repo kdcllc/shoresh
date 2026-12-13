@@ -10,6 +10,9 @@ words you know into short reading stories.
   kept as typed), transliteration, English meaning, part of speech, gender, root, binyan,
   tags and source (for example "Duolingo unit 3"). Search ignores niqqud and final-letter
   forms.
+- **Import words**: add many words at once by pasting a Pealim table or search results, a
+  CSV or tab-separated file, or `hebrew - english` lines, with a preview first; nothing is
+  fetched from Pealim or Duolingo.
 - **Review**: flashcards with spaced repetition (again / hard / good / easy), Hebrew to
   English and English to Hebrew.
 - **Roots**: each root page lists your words with that root, the built-in root family when
@@ -51,6 +54,8 @@ After the app is hosted (see below) and opened once, it works offline.
   custom domain and removal.
 - [docs/HEBREW.md](docs/HEBREW.md): how Hebrew is stored, searched and displayed.
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md): the on-device database and the export file.
+- [docs/IMPORT.md](docs/IMPORT.md): importing words from pasted text or a file, including
+  from Pealim and Duolingo.
 
 ## How it is developed
 
