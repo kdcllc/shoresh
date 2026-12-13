@@ -43,15 +43,16 @@ npm run check   # lint, type-check, test and build
 
 ## Install it as an app
 
-After the app is hosted (see below) and opened once, it works offline.
+Open <https://shoresh.moedim.dev> once and it works offline.
 
 - **iPhone / iPad (Safari)**: tap Share, then **Add to Home Screen**.
 - **Android (Chrome)**: tap the menu, then **Install app** (or **Add to Home screen**).
 
 ## Documentation
 
-- [docs/DEPLOY.md](docs/DEPLOY.md): hosting on Azure Static Web Apps (Free plan), costs,
-  custom domain and removal.
+- [docs/DEPLOY.md](docs/DEPLOY.md): how <https://shoresh.moedim.dev> is hosted on Azure
+  Static Web Apps (Free plan), set up and deployed by Bicep and GitHub Actions, with costs,
+  rollback and removal.
 - [docs/HEBREW.md](docs/HEBREW.md): how Hebrew is stored, searched and displayed.
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md): the on-device database and the export file.
 - [docs/IMPORT.md](docs/IMPORT.md): importing words from pasted text or a file, including

@@ -1,0 +1,55 @@
+name: Infra preview
+
+# On pull requests that touch infra/, compile the Bicep files and show what the deploy would change.
+# Reads: repository variables AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and AZURE_PLAN_CLIENT_ID (set by infra/setup.sh; see docs/DEPLOY.md).
+# The plan identity can only read and validate, so nothing is changed in Azure.
+on:
+  pull_request:
+    paths:
+      - 'infra/**'
+      - '.github/workflows/infra-preview.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  what-if:
+    name: Compile and what-if
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sign in to Azure
+        uses: Azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_PLAN_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Compile the Bicep files
+        run: |
+          az bicep build --file infra/main.bicep --stdout > /dev/null
+          az bicep build --file infra/setup.bicep --stdout > /dev/null
+
+      - name: What-if infra/main.bicep
+        run: |
+          set -euo pipefail
+          status=0
+          az deployment group what-if \
+            --resource-group rg-shoresh \
+            --template-file infra/main.bicep \
+            --parameters infra/main.bicepparam \
+            --validation-level ProviderNoRbac 2>&1 | tee what-if.txt || status=$?
+          {
+            echo '## What-if for infra/main.bicep'
+            echo '```'
+            cat what-if.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
