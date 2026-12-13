@@ -339,6 +339,8 @@ describe('StoriesPage: AI chat', () => {
     expect(story.wordIds).toEqual([book?.id]);
 
     // The saved story opens in the list with English under each Hebrew line.
+    // The list refills after the message appears, so wait for the saved item.
+    await waitFor(() => expect(savedItems()).toHaveLength(1));
     const [item] = savedItems();
     if (!item) throw new Error('no saved story');
     const view = item.querySelector<HTMLElement>('.story-view');
