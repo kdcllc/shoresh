@@ -1,11 +1,11 @@
 name: CI
 
-# Lint, type-check, test and build on every pull request and every push to main.
-# No secrets are used and nothing is deployed.
+# Lint, type-check, test and build. Runs on every pull request, and deploy.yml calls it before a deploy.
+# When it is not run by a pull request it uploads dist as the artifact "dist" for the deploy.
+# Reads no variables or secrets and deploys nothing.
 on:
   pull_request:
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read
@@ -14,14 +14,15 @@ jobs:
   check:
     name: Lint, type-check, test and build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Install
@@ -38,3 +39,12 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Upload the build
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 1
