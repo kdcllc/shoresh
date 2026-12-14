@@ -45,7 +45,13 @@ async function renderApp(path = '/words/import') {
   const user = userEvent.setup();
   render(<App router="memory" initialPath={path} />);
   await within(screen.getByRole('banner')).findByText(/^[^…]+$/, { selector: 'bdi' });
+  if (path === '/words/import') await openPasteTab(user);
   return user;
+}
+
+/** Import words opens on "Look up words"; these tests are about the paste and file flow. */
+async function openPasteTab(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('tab', { name: 'Paste or file' }));
 }
 
 function textarea(): HTMLTextAreaElement {
@@ -88,6 +94,7 @@ describe('ImportPage', () => {
 
     await user.click(link);
     expect(screen.getByRole('heading', { level: 1, name: 'Import words' })).toBeInTheDocument();
+    await openPasteTab(user);
     expect(textarea()).toHaveAttribute('dir', 'auto');
     expect(screen.getByLabelText('Or choose a file')).toHaveAttribute('accept', '.csv,.tsv,.txt');
     const source = screen.getByRole('combobox', { name: 'Source' });
@@ -608,6 +615,146 @@ describe('ImportPage learner switch', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Paste some words or choose a file first.');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+});
+
+describe('focus while the paste flow works', () => {
+  const sourceName = () => screen.getByRole('combobox', { name: 'Source' });
+
+  it('leaves focus where the learner went while the preview was read', async () => {
+    const user = await renderApp();
+    await pasteText(user, `${KELEV} - dog`);
+    let finish = () => {};
+    gate.plan = new Promise((resolve) => {
+      finish = resolve;
+    });
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByRole('button', { name: 'Reading…' })).toBeDisabled();
+    sourceName().focus();
+    finish();
+    await screen.findByText('Format: Word list');
+    expect(sourceName()).toHaveFocus();
+  });
+
+  it.each([
+    ['succeeds', false],
+    ['fails', true],
+  ] as const)('leaves focus where the learner went while an import that %s ran', async (_name, fails) => {
+    const user = await renderApp();
+    await pasteText(user, `${KELEV} - dog`);
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await screen.findByText('Format: Word list');
+    let end = () => {};
+    gate.save = new Promise((resolve, reject) => {
+      end = () => (fails ? reject(new Error('forced failure')) : resolve());
+    });
+    await user.click(screen.getByRole('button', { name: 'Import 1 word' }));
+    expect(screen.getByRole('button', { name: 'Importing…' })).toBeDisabled();
+    sourceName().focus();
+    end();
+    if (fails) expect(await screen.findByRole('alert')).toHaveTextContent(/forced failure/);
+    else expect(await screen.findByText(/^Added 1 word\./)).toBeInTheDocument();
+    expect(sourceName()).toHaveFocus();
+  });
+});
+
+/**
+ * A click as in Safari: a button, checkbox or link gets no focus. Focus goes to the nearest element
+ * around it with a tabindex (often <main>), or to a text box or select that was clicked.
+ */
+function safariClick(el: HTMLElement) {
+  const target = el.closest<HTMLElement>('[tabindex], textarea, select, input:not([type="checkbox"])');
+  if (target) target.focus();
+  else (document.activeElement as HTMLElement | null)?.blur();
+  fireEvent.click(el);
+}
+
+describe('focus when Preview or Import ends', () => {
+  const main = () => screen.getByRole('main');
+
+  /** Two rows, so Import stays enabled when one is unticked. Holds the save that Import will start. */
+  async function previewTwo() {
+    const user = await renderApp();
+    await pasteText(user, `${KELEV} - dog\n${HATUL} - cat`);
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    const importButton = await screen.findByRole('button', { name: 'Import 2 words' });
+    let finish = () => {};
+    let fail = () => {};
+    const save = new Promise<void>((resolve, reject) => {
+      finish = resolve;
+      fail = () => reject(new Error('forced failure'));
+    });
+    save.catch(() => undefined); // awaited only once Import is pressed
+    gate.save = save;
+    return {
+      user,
+      importButton,
+      async end(fails = false) {
+        expect(screen.getByRole('button', { name: 'Importing…' })).toBeDisabled();
+        if (fails) {
+          fail();
+          expect(await screen.findByRole('alert')).toHaveTextContent(/forced failure/);
+        } else {
+          finish();
+          await screen.findByText(/^Added 2 words\./);
+        }
+      },
+    };
+  }
+
+  it('Safari: Preview goes to "Check the words"', async () => {
+    const user = await renderApp();
+    await pasteText(user, `${KELEV} - dog`);
+    let finish = () => {};
+    gate.plan = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    safariClick(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByRole('button', { name: 'Reading…' })).toBeDisabled();
+    expect(main()).toHaveFocus();
+    finish();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Check the words' })).toHaveFocus();
+  });
+
+  it('Safari: Import goes to Start review', async () => {
+    const { importButton, end } = await previewTwo();
+    safariClick(importButton);
+    expect(main()).toHaveFocus();
+    await end();
+    expect(screen.getByRole('link', { name: 'Start review' })).toHaveFocus();
+  });
+
+  it('Safari: an import that fails goes to the Import button', async () => {
+    const { importButton, end } = await previewTwo();
+    safariClick(importButton);
+    expect(main()).toHaveFocus();
+    await end(true);
+    expect(screen.getByRole('button', { name: 'Import 2 words' })).toHaveFocus();
+  });
+
+  it.each([
+    ['succeeds', false],
+    ['fails', true],
+  ] as const)('Safari: stays where it is when the learner unticks a row and the import %s', async (_name, fails) => {
+    const { importButton, end } = await previewTwo();
+    safariClick(importButton);
+    safariClick(screen.getByRole('checkbox', { name: 'Include cat' }));
+    expect(screen.getByRole('checkbox', { name: 'Include cat' })).not.toBeChecked();
+    await end(fails);
+    // Import could take focus here: a row is still ticked.
+    if (fails) expect(screen.getByRole('button', { name: 'Import 1 word' })).toBeEnabled();
+    expect(main()).toHaveFocus();
+  });
+
+  it('goes to Start review when the row box the learner used is gone with the preview', async () => {
+    const { user, importButton, end } = await previewTwo();
+    await user.click(importButton);
+    const cat = screen.getByRole('checkbox', { name: 'Include cat' });
+    await user.click(cat);
+    expect(cat).toHaveFocus();
+    await end();
+    expect(cat).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start review' })).toHaveFocus();
   });
 });
 

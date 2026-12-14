@@ -177,3 +177,103 @@
     justify-self: start;
   }
 }
+
+/* Look up words: each word lists Pealim's entries as ticked-or-not rows that wrap on narrow screens. */
+.lookup-word {
+  margin-block: var(--space-4);
+}
+
+.lookup-word h3,
+.lookup-word h4 {
+  margin-block: 0 var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.lookup-word h4 {
+  margin-block-start: var(--space-3);
+  color: var(--muted);
+}
+
+.lookup-progress {
+  margin-block: var(--space-3);
+}
+
+.lookup-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lookup-entry {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  margin-block-end: var(--space-2);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.lookup-entry input[type='checkbox'] {
+  flex: none;
+  margin-block-start: var(--space-1);
+}
+
+.lookup-body {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The whole row ticks the box, not only the box itself. */
+.lookup-body::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.lookup-owned {
+  color: var(--muted);
+}
+
+.lookup-owned .lookup-body::after {
+  content: none;
+}
+
+.lookup-owned-label {
+  flex: none;
+  font-weight: 600;
+}
+
+.lookup-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.lookup-meaning {
+  font-weight: 600;
+}
+
+.lookup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  color: var(--muted);
+}
+
+.lookup-note {
+  color: var(--muted);
+  font-style: italic;
+}
+
+.lookup-progress [role='status'] {
+  overflow-wrap: anywhere;
+}
