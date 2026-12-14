@@ -1,0 +1,179 @@
+/* Import screen: two steps, a preview table that becomes cards on narrow screens.
+   Logical properties only (docs/HEBREW.md, "Rendering"); colours from the tokens. */
+
+.import-step > h2 {
+  margin-block: var(--space-4) var(--space-2);
+  scroll-margin-block-start: var(--space-4);
+}
+
+.import-details {
+  margin-block: 0 var(--space-3);
+}
+
+.import-help {
+  margin-block: 0;
+  padding-inline-start: var(--space-5);
+}
+
+.import-help li {
+  margin-block-end: var(--space-2);
+}
+
+.import-done {
+  scroll-margin-block-end: calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-4));
+}
+
+.import-done a {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  margin-inline-end: var(--space-3);
+}
+
+.import-bulk {
+  margin-block: var(--space-3);
+}
+
+.import-table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.import-table th,
+.import-table td {
+  padding-block: var(--space-2);
+  padding-inline: var(--space-2);
+  text-align: start;
+  vertical-align: top;
+  border-block-end: 1px solid var(--border);
+}
+
+.import-table th {
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Wide table: each column keeps room for a whole word, and longer text wraps, so a Hebrew
+   phrase never makes the page scroll sideways. */
+@media (min-width: 40rem) {
+  .import-table td:nth-child(2) {
+    min-inline-size: 8rem;
+  }
+
+  .import-table td:nth-child(4) {
+    min-inline-size: 5rem;
+  }
+
+  .import-table td:nth-child(5) {
+    white-space: nowrap;
+  }
+
+  .import-table td:nth-child(6) {
+    min-inline-size: 6rem;
+  }
+}
+
+/* The whole Include cell ticks the box, not only the box itself. */
+.import-table td:first-child {
+  position: relative;
+}
+
+.import-include::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* A checkbox reached by keyboard stays clear of the sticky Import button. */
+.import-table input {
+  scroll-margin-block-end: 5.5rem;
+}
+
+.import-duplicate {
+  color: var(--muted);
+}
+
+.import-problem {
+  background: var(--danger-soft);
+}
+
+/* Sticky, and clear of the fixed bottom bar on narrow screens. */
+.import-submit {
+  position: sticky;
+  inset-block-end: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  margin-block: var(--space-4) 0;
+  padding-block: var(--space-2);
+  background: var(--bg);
+  scroll-margin-block-end: calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-4));
+}
+
+@media (min-width: 48rem) {
+  .import-submit {
+    inset-block-end: 0;
+  }
+}
+
+/* Below 40rem each row is a card with labelled values. */
+@media (max-width: 39.9375rem) {
+  .import-table,
+  .import-table tbody {
+    display: block;
+  }
+
+  .import-table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    border: 0;
+  }
+
+  .import-table tr {
+    position: relative;
+    display: block;
+    margin-block-end: var(--space-3);
+    padding: var(--space-2);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+
+  .import-table tr.import-problem {
+    background: var(--danger-soft);
+  }
+
+  .import-table td {
+    display: grid;
+    grid-template-columns: minmax(0, 7rem) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-2);
+    padding-inline: var(--space-1);
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-block-end: 0;
+  }
+
+  /* Out of sight but kept in the accessibility tree, so the columns still line up. */
+  .import-table td:empty {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .import-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: 0.85rem;
+  }
+
+  .import-table td > .he {
+    justify-self: start;
+  }
+}

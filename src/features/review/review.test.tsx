@@ -1,9 +1,17 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import { addWord, db, ensureDefaultLearner, saveReview } from '../../data/db';
+import { addLearner, addWord, countDueReviews, db, ensureDefaultLearner, saveReview } from '../../data/db';
+import { AppStateProvider, useAppState } from '../../state/AppState';
+import { ReviewPage } from './ReviewPage';
 import type { ReviewDirection, ReviewState, WordInput } from '../../domain/types';
+
+vi.mock('../../data/db', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../data/db')>();
+  return { ...actual, countDueReviews: vi.fn(actual.countDueReviews) };
+});
 
 // Original test words with full niqqud.
 const KATAV = 'כָּתַב'; // he wrote
@@ -89,7 +97,15 @@ describe('ReviewPage', () => {
     expect(decodeURI(rootLink.getAttribute('href') ?? '')).toBe('/roots/כתב');
     expect(within(rootLink).getByText('כ־ת־ב')).toHaveAttribute('lang', 'he');
     const grades = within(screen.getByRole('group', { name: 'Grade' })).getAllByRole('button');
-    expect(grades.map((b) => b.textContent)).toEqual(['Again', 'Hard', 'Good', 'Easy']);
+    expect(grades).toHaveLength(4);
+    for (const [i, name] of ['Again', 'Hard', 'Good', 'Easy'].entries()) {
+      expect(screen.getAllByRole('button', { name })[0]).toBe(grades[i]);
+    }
+    // The real grade() result: a new card is due in 10 min / 1 day / 1 day / 4 days.
+    expect(screen.getByRole('button', { name: 'Again' })).toHaveAccessibleDescription('10 min');
+    expect(screen.getByRole('button', { name: 'Hard' })).toHaveAccessibleDescription('1 day');
+    expect(screen.getByRole('button', { name: 'Good' })).toHaveAccessibleDescription('1 day');
+    expect(screen.getByRole('button', { name: 'Easy' })).toHaveAccessibleDescription('4 days');
   });
 
   it('grading Good saves the graded state (dueAt one day on) and advances to the English prompt', async () => {
@@ -118,7 +134,7 @@ describe('ReviewPage', () => {
     expect(screen.getByRole('button', { name: 'Show answer' })).toBeInTheDocument();
   });
 
-  it('shows the empty state after the last card is graded', async () => {
+  it('shows the summary after the last card is graded', async () => {
     const word = await oneWordTwoCards();
     const user = await renderReview();
     await screen.findByText('1 of 2');
@@ -128,8 +144,14 @@ describe('ReviewPage', () => {
     await user.click(screen.getByRole('button', { name: 'Show answer' }));
     await user.click(screen.getByRole('button', { name: 'Hard' }));
 
-    expect(await screen.findByText(EMPTY)).toBeInTheDocument();
-    expect(screen.getByText('You have 1 word.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Session done' })).toHaveFocus();
+    expect(screen.getByText('You reviewed 2 cards.')).toBeInTheDocument();
+    expect(screen.getByText('Easy: 1')).toBeInTheDocument();
+    expect(screen.getByText('Hard: 1')).toBeInTheDocument();
+    expect(screen.queryByText('Good: 0')).not.toBeInTheDocument();
+    expect(screen.getByText('All caught up. Nothing is due right now.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to your words' })).toHaveAttribute('href', '/');
+    expect(screen.queryByText(EMPTY)).not.toBeInTheDocument();
     expect((await review(word.id, 'he-en')).intervalDays).toBe(4); // easy on a new card
     expect((await review(word.id, 'en-he')).intervalDays).toBe(1); // hard on a new card
   });
@@ -153,9 +175,406 @@ describe('ReviewPage', () => {
 
     await user.keyboard(' ');
     await user.keyboard('1');
-    expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Session done' })).toBeInTheDocument();
     const again = await review(word.id, 'en-he');
     expect(again.lapses).toBe(1);
     expect(again.repetitions).toBe(0);
+  });
+
+  it('shows a progress bar labelled Review progress', async () => {
+    await oneWordTwoCards();
+    const user = await renderReview();
+    await screen.findByText('1 of 2');
+    const bar = screen.getByRole('progressbar', { name: 'Review progress' });
+    expect(bar).toHaveAttribute('aria-valuemax', '2');
+    expect(bar).toHaveAttribute('aria-valuenow', '0');
+    await user.click(screen.getByRole('button', { name: 'Show answer' }));
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+    await screen.findByText('2 of 2');
+    expect(screen.getByRole('progressbar', { name: 'Review progress' })).toHaveAttribute('aria-valuenow', '1');
+  });
+
+  it('shows next-review times computed from grade() for a card that has history', async () => {
+    const me = await ensureDefaultLearner();
+    const word = await addWord(me.id, input(SEFER, 'book'));
+    const state = await review(word.id, 'he-en');
+    // repetitions 2, interval 6 days, ease 2.5: good = 15 days, hard = 7 days, easy = round(15 * 1.3) = 20 days.
+    await saveReview({
+      ...state,
+      repetitions: 2,
+      intervalDays: 6,
+      ease: 2.5,
+      dueAt: new Date(Date.now() - 60_000).toISOString(),
+    });
+    await setDue(word.id, 'en-he', new Date(Date.now() + DAY_MS).toISOString());
+    const user = await renderReview();
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }));
+    expect(screen.getByRole('button', { name: 'Again' })).toHaveAccessibleDescription('10 min');
+    expect(screen.getByRole('button', { name: 'Hard' })).toHaveAccessibleDescription('7 days');
+    expect(screen.getByRole('button', { name: 'Good' })).toHaveAccessibleDescription('15 days');
+    expect(screen.getByRole('button', { name: 'Easy' })).toHaveAccessibleDescription('20 days');
+  });
+
+  it('moves focus: not on load; answer when revealed; Show answer on the next card', async () => {
+    await oneWordTwoCards();
+    const user = await renderReview();
+    const show = await screen.findByRole('button', { name: 'Show answer' });
+    expect(show).not.toHaveFocus();
+    await user.click(show);
+    expect(screen.getByTestId('review-answer')).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+    await screen.findByText('2 of 2');
+    expect(screen.getByRole('button', { name: 'Show answer' })).toHaveFocus();
+  });
+
+  it('keeps the card and offers another try when a save fails', async () => {
+    const word = await oneWordTwoCards();
+    const user = await renderReview();
+    await screen.findByText('1 of 2');
+    await user.click(screen.getByRole('button', { name: 'Show answer' }));
+    const spy = vi.spyOn(db.reviews, 'put').mockRejectedValueOnce(new Error('disk full'));
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save this answer. Try again.');
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    expect((await review(word.id, 'he-en')).repetitions).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+    expect(await screen.findByText('2 of 2')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect((await review(word.id, 'he-en')).repetitions).toBe(1);
+    spy.mockRestore();
+  });
+
+  it('with no words, the empty state offers Add word', async () => {
+    await ensureDefaultLearner();
+    await renderReview();
+    expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+    expect(screen.getByText('You have 0 words.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to your words' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add word' })).toHaveAttribute('href', '/words/new');
+  });
+
+  it('a session of more than 20 due cards: Review more continues with the rest', async () => {
+    const me = await ensureDefaultLearner();
+    for (let i = 0; i < 11; i++) await addWord(me.id, input(`${SEFER}${i}`, `book ${i}`));
+    const user = await renderReview();
+    await screen.findByText('1 of 20');
+    for (let i = 0; i < 20; i++) {
+      await user.keyboard(' ');
+      await user.keyboard('3');
+      if (i < 19) await screen.findByText(`${i + 2} of 20`);
+    }
+    expect(await screen.findByRole('heading', { name: 'Session done' })).toHaveFocus();
+    expect(screen.getByText('You reviewed 20 cards.')).toBeInTheDocument();
+    expect(screen.getByText('Good: 20')).toBeInTheDocument();
+    expect(screen.getByText('2 more cards due')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Review more' }));
+    expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Show answer' })).toHaveFocus();
+    await user.keyboard(' ');
+    await user.keyboard('3');
+    await screen.findByText('2 of 2');
+    await user.keyboard(' ');
+    await user.keyboard('3');
+    expect(await screen.findByRole('heading', { name: 'Session done' })).toBeInTheDocument();
+    expect(screen.getByText('You reviewed 2 cards.')).toBeInTheDocument();
+    expect(screen.getByText('All caught up. Nothing is due right now.')).toBeInTheDocument();
+  }, 30_000);
+
+  it('says "1 more card due" for a single remaining card', async () => {
+    const me = await ensureDefaultLearner();
+    for (let i = 0; i < 10; i++) await addWord(me.id, input(`${SEFER}${i}`, `book ${i}`));
+    const extra = await addWord(me.id, input(KATAV, 'to write'));
+    await setDue(extra.id, 'en-he', new Date(Date.now() + DAY_MS).toISOString());
+    const user = await renderReview();
+    await screen.findByText('1 of 20');
+    for (let i = 0; i < 20; i++) {
+      await user.keyboard(' ');
+      await user.keyboard('3');
+      if (i < 19) await screen.findByText(`${i + 2} of 20`);
+    }
+    expect(await screen.findByText('1 more card due')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review more' })).toBeInTheDocument();
+  }, 30_000);
+
+  it('switching learner starts a fresh session', async () => {
+    await oneWordTwoCards();
+    await new Promise((r) => setTimeout(r, 5));
+    const dana = await addLearner('Dana');
+    const user = await renderReview();
+    await screen.findByText('1 of 2');
+    await user.click(screen.getByRole('button', { name: 'Show answer' }));
+    await user.click(screen.getByRole('button', { name: 'Easy' }));
+    await screen.findByText('2 of 2');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Session done' })).not.toBeInTheDocument();
+  });
+
+  it('a finished session does not leak into the next learner: fresh cards, fresh summary', async () => {
+    await oneWordTwoCards();
+    await new Promise((r) => setTimeout(r, 5));
+    const dana = await addLearner('Dana');
+    await addWord(dana.id, input(SEFER, 'book'));
+    const user = await renderReview();
+    for (const n of [1, 2]) {
+      await screen.findByText(`${n} of 2`);
+      await user.click(screen.getByRole('button', { name: 'Show answer' }));
+      await user.click(screen.getByRole('button', { name: 'Good' }));
+    }
+    expect(await screen.findByRole('heading', { name: 'Session done' })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Session done' })).not.toBeInTheDocument();
+    for (const n of [1, 2]) {
+      await screen.findByText(`${n} of 2`);
+      await user.click(screen.getByRole('button', { name: 'Show answer' }));
+      await user.click(screen.getByRole('button', { name: 'Easy' }));
+    }
+    expect(await screen.findByRole('heading', { name: 'Session done' })).toBeInTheDocument();
+    expect(screen.getByText('Easy: 2')).toBeInTheDocument();
+    expect(screen.queryByText('Good: 2')).not.toBeInTheDocument();
+  });
+
+  it('editing data elsewhere (version bump, same learner) restarts the session', async () => {
+    await oneWordTwoCards();
+    const user = userEvent.setup();
+    function Refresh() {
+      const { refresh } = useAppState();
+      return (
+        <button type="button" onClick={refresh}>
+          Refresh data
+        </button>
+      );
+    }
+    render(
+      <AppStateProvider>
+        <MemoryRouter>
+          <Refresh />
+          <ReviewPage />
+        </MemoryRouter>
+      </AppStateProvider>,
+    );
+    await screen.findByText('1 of 2');
+    await user.keyboard(' ');
+    await user.keyboard('3');
+    await screen.findByText('2 of 2');
+
+    await user.click(screen.getByRole('button', { name: 'Refresh data' }));
+    // Restarted from the data: the graded card is no longer due, so one card remains.
+    expect(await screen.findByText('1 of 1')).toBeInTheDocument();
+  });
+
+  it('when the due count cannot be read, the summary does not claim all caught up', async () => {
+    await oneWordTwoCards();
+    const user = await renderReview();
+    await screen.findByText('1 of 2');
+    await user.keyboard(' ');
+    await user.keyboard('3');
+    await screen.findByText('2 of 2');
+    vi.mocked(countDueReviews).mockRejectedValueOnce(new Error('read failed'));
+    await user.keyboard(' ');
+    await user.keyboard('3');
+    expect(await screen.findByRole('heading', { name: 'Session done' })).toBeInTheDocument();
+    expect(screen.queryByText(/All caught up/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/more cards? due/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review more' })).toBeInTheDocument();
+  });
+
+  it('a save still running when the learner changes does not touch the new session', async () => {
+    await oneWordTwoCards();
+    await new Promise((r) => setTimeout(r, 5));
+    const dana = await addLearner('Dana');
+    await addWord(dana.id, input(SEFER, 'book'));
+    const user = await renderReview();
+    await screen.findByText('1 of 2');
+    await user.keyboard(' ');
+
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const original = db.reviews.put.bind(db.reviews);
+    const spy = vi.spyOn(db.reviews, 'put').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
+      await gate;
+      return original(...args);
+    }) as typeof original);
+    await user.keyboard('3');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+
+    release();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    expect(screen.queryByText('2 of 2')).not.toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  it('a save that fails after the learner changed shows no alert in the new session', async () => {
+    await oneWordTwoCards();
+    await new Promise((r) => setTimeout(r, 5));
+    const dana = await addLearner('Dana');
+    await addWord(dana.id, input(SEFER, 'book'));
+    const user = await renderReview();
+    await screen.findByText('1 of 2');
+    await user.click(screen.getByRole('button', { name: 'Show answer' }));
+
+    let fail: () => void = () => undefined;
+    const gate = new Promise<void>((_, reject) => {
+      fail = () => reject(new Error('disk full'));
+    });
+    const original = db.reviews.put.bind(db.reviews);
+    const spy = vi.spyOn(db.reviews, 'put').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
+      await gate;
+      return original(...args);
+    }) as typeof original);
+    await user.click(screen.getByRole('button', { name: 'Good' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Show answer' }));
+    expect(await screen.findByRole('button', { name: 'Easy' })).toBeInTheDocument();
+
+    fail();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    spy.mockRestore();
+  });
+
+  describe('recount (the app came back, a minute passed, or Review was pressed again)', () => {
+    /** The page becomes visible again: useRecount counts once more. */
+    function comeBack() {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    }
+
+    /** Grades both cards of oneWordTwoCards, ending on the "All caught up" summary. */
+    async function finishSession(user: ReturnType<typeof userEvent.setup>) {
+      await screen.findByText('1 of 2');
+      await user.keyboard(' ');
+      await user.keyboard('3');
+      await screen.findByText('2 of 2');
+      await user.keyboard(' ');
+      await user.keyboard('3');
+      await screen.findByText('All caught up. Nothing is due right now.');
+    }
+
+    it('the summary shows the cards that came due and Review more, and focus moves to the heading', async () => {
+      const word = await oneWordTwoCards();
+      const user = await renderReview();
+      await finishSession(user);
+
+      const back = screen.getByRole('link', { name: 'Back to your words' });
+      back.focus();
+      await setDue(word.id, 'he-en', new Date(Date.now() - 1000).toISOString());
+      comeBack();
+
+      expect(await screen.findByText('1 more card due')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Review more' })).toBeInTheDocument();
+      expect(screen.queryByText('All caught up. Nothing is due right now.')).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Session done' })).toHaveFocus();
+    });
+
+    it('the summary keeps focus where it is when it is not on the part that changed', async () => {
+      const word = await oneWordTwoCards();
+      const user = await renderReview();
+      await finishSession(user);
+
+      const nav = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Review' });
+      nav.focus();
+      await setDue(word.id, 'he-en', new Date(Date.now() - 1000).toISOString());
+      comeBack();
+      expect(await screen.findByText('1 more card due')).toBeInTheDocument();
+      expect(nav).toHaveFocus();
+    });
+
+    it('the empty state starts a session when cards have come due, and Show answer gets the focus', async () => {
+      const me = await ensureDefaultLearner();
+      const word = await addWord(me.id, input(SEFER, 'book'));
+      const later = new Date(Date.now() + DAY_MS).toISOString();
+      await setDue(word.id, 'he-en', later);
+      await setDue(word.id, 'en-he', later);
+      await renderReview();
+      expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+
+      screen.getByRole('link', { name: 'Back to your words' }).focus();
+      await setDue(word.id, 'he-en', new Date(Date.now() - 1000).toISOString());
+      comeBack();
+
+      expect(await screen.findByText('1 of 1')).toBeInTheDocument();
+      expect(screen.queryByText(EMPTY)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Show answer' })).toHaveFocus();
+    });
+
+    it('pressing Review in the navigation updates the summary and the empty state at once', async () => {
+      const word = await oneWordTwoCards();
+      const user = await renderReview();
+      await finishSession(user);
+      const review = () => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Review' });
+
+      await setDue(word.id, 'he-en', new Date(Date.now() - 1000).toISOString());
+      await user.click(review());
+      expect(await screen.findByText('1 more card due')).toBeInTheDocument();
+      expect(review()).toHaveFocus();
+
+      // Nothing is due again: grade the card and leave the summary, then press Review on the empty state.
+      await user.click(screen.getByRole('button', { name: 'Review more' }));
+      await user.keyboard(' ');
+      await user.keyboard('3');
+      await screen.findByText('All caught up. Nothing is due right now.');
+      await user.click(screen.getByRole('link', { name: 'Back to your words' }));
+      await user.click(review());
+      expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+      await setDue(word.id, 'en-he', new Date(Date.now() - 1000).toISOString());
+      await user.click(review());
+      expect(await screen.findByText('1 of 1')).toBeInTheDocument();
+      expect(review()).toHaveFocus();
+    });
+
+    it('a session with cards left is not changed, restarted or reordered by a recount or by pressing Review', async () => {
+      const word = await oneWordTwoCards();
+      const user = await renderReview();
+      await screen.findByText('1 of 2');
+      await user.keyboard(' ');
+      expect(screen.getByTestId('review-answer')).toBeInTheDocument();
+
+      // Two more words come due while the learner is in the middle of a card.
+      const me = await ensureDefaultLearner();
+      await addWord(me.id, input(SEFER, 'book'));
+      await setDue(word.id, 'he-en', new Date(Date.now() - 5000).toISOString());
+      comeBack();
+      await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Review' }));
+      await new Promise((r) => setTimeout(r, 50));
+
+      expect(screen.getByText('1 of 2')).toBeInTheDocument();
+      expect(screen.getByTestId('review-answer')).toBeInTheDocument();
+      expect(within(screen.getByTestId('review-answer')).getByText('to write')).toBeInTheDocument();
+    });
+  });
+
+  it('after a failed save the grade buttons are scrolled clear of the bottom bar', async () => {
+    await oneWordTwoCards();
+    const user = await renderReview();
+    await screen.findByText('1 of 2');
+    await user.click(screen.getByRole('button', { name: 'Show answer' }));
+    const scrolled: string[] = [];
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element, options: unknown) {
+      scrolled.push(`${this.getAttribute('aria-label')} ${JSON.stringify(options)}`);
+    };
+    const spy = vi.spyOn(db.reviews, 'put').mockRejectedValueOnce(new Error('disk full'));
+    try {
+      await user.click(screen.getByRole('button', { name: 'Good' }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(scrolled).toEqual(['Grade {"block":"nearest"}']);
+    } finally {
+      proto.scrollIntoView = before;
+      spy.mockRestore();
+    }
   });
 });

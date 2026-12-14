@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
+import * as dbModule from '../../data/db';
 import { addWord, db, ensureDefaultLearner, listWords } from '../../data/db';
 import { pealimSearchUrl } from '../../domain/roots';
 import { ROOT_FAMILIES } from '../../domain/seed';
@@ -75,7 +76,7 @@ describe('RootsPage', () => {
   it('the search box accepts any parseRoot form and opens that root', async () => {
     const user = await renderAt('/roots');
     await user.type(screen.getByLabelText('Find a root'), 'כ.תָ.ב');
-    await user.click(screen.getByRole('button', { name: 'Go' }));
+    await user.click(screen.getByRole('button', { name: 'Find root' }));
 
     expect(await screen.findByRole('heading', { level: 2, name: 'כ־ת־ב' })).toBeInTheDocument();
     expect(screen.getByText('writing')).toBeInTheDocument();
@@ -84,10 +85,33 @@ describe('RootsPage', () => {
   it('the search box rejects input that is not a root', async () => {
     const user = await renderAt('/roots');
     await user.type(screen.getByLabelText('Find a root'), 'abc');
-    await user.click(screen.getByRole('button', { name: 'Go' }));
+    await user.click(screen.getByRole('button', { name: 'Find root' }));
 
     expect(screen.getByRole('alert')).toHaveTextContent('That is not a Hebrew root');
     expect(screen.getByRole('heading', { level: 1, name: 'Roots' })).toBeInTheDocument();
+    const input = screen.getByLabelText('Find a root');
+    expect(input).toHaveFocus();
+    const described = (input.getAttribute('aria-describedby') ?? '').split(' ');
+    expect(described).toHaveLength(2);
+    expect(described.map((id) => document.getElementById(id)?.textContent)).toEqual([
+      'Type 3 or 4 Hebrew letters, with or without dots, dashes or niqqud.',
+      'That is not a Hebrew root',
+    ]);
+  });
+
+  it('the empty state links to Add word', async () => {
+    await renderAt('/roots');
+    const link = await screen.findByRole('link', { name: 'Add word' });
+    expect(link).toHaveAttribute('href', '/words/new');
+  });
+
+  it('the Your roots item ends with the count right after the letters', async () => {
+    const me = await ensureDefaultLearner();
+    await addWord(me.id, input(SEFER, 'book', { root: 'ספר' }));
+    await renderAt('/roots');
+    const list = await screen.findByRole('list', { name: 'Your roots' });
+    expect(list).toHaveClass('root-grid');
+    expect(within(list).getAllByRole('listitem')[0]?.textContent).toBe('ס־פ־ר1 word');
   });
 });
 
@@ -153,7 +177,12 @@ describe('RootPage', () => {
       root: 'כתב',
       tags: [],
     });
-    expect(await db.reviews.where('wordId').equals(words[0]?.id ?? '').count()).toBe(2);
+    expect(
+      await db.reviews
+        .where('wordId')
+        .equals(words[0]?.id ?? '')
+        .count(),
+    ).toBe(2);
     const mine = await screen.findByRole('list', { name: 'Your words' });
     expect(within(mine).getByText(MIKHTAV)).toBeInTheDocument();
     // Other seed words are still addable.
@@ -185,6 +214,64 @@ describe('RootPage', () => {
     expect(link.getAttribute('href')).toBe('https://www.pealim.com/search/?q=%D7%9B%D7%AA%D7%91');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    const note = document.getElementById(link.getAttribute('aria-describedby') ?? '');
+    expect(note).toHaveTextContent('Opens in a new tab');
+    expect(link.querySelector('svg')).not.toBeNull();
+  });
+
+  it('has a back link and keeps each seed grammar in a Details disclosure', async () => {
+    await renderAt('/roots/כתב');
+    await screen.findByText('None of your words has this root yet.');
+    expect(screen.getByRole('link', { name: 'All roots' })).toHaveAttribute('href', '/roots');
+    const card = seedItem(KATAV);
+    const details = card.querySelector('details');
+    expect(details).not.toBeNull();
+    expect(details?.querySelector('summary')).toHaveTextContent('Details');
+    expect(details).not.toHaveAttribute('open');
+    expect(details?.textContent).toContain("Pa'al");
+    // The action is outside the disclosure.
+    expect(within(card).getByRole('button', { name: 'Add to my words' }).closest('details')).toBeNull();
+  });
+
+  it('adding shows a toast and moves focus to the Learned badge area', async () => {
+    const user = await renderAt('/roots/כתב');
+    await screen.findByText('None of your words has this root yet.');
+    await user.click(within(seedItem(MIKHTAV)).getByRole('button', { name: 'Add to my words' }));
+    expect(await screen.findByText(MIKHTAV, { selector: '.toast bdi, .toast span[lang]' })).toBeInTheDocument();
+    expect(document.querySelector('.toast')).toHaveTextContent(`Added ${MIKHTAV}`);
+    await waitFor(() => expect(within(seedItem(MIKHTAV)).getByText('Learned')).toBeInTheDocument());
+    await waitFor(() => expect(within(seedItem(MIKHTAV)).getByText('Learned').parentElement).toHaveFocus());
+  });
+
+  it('only the word being added reads Adding…', async () => {
+    const user = await renderAt('/roots/כתב');
+    await screen.findByText('None of your words has this root yet.');
+    let release: () => void = () => undefined;
+    const spy = vi.spyOn(dbModule, 'addWord').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({} as never);
+        }),
+    );
+    await user.click(within(seedItem(MIKHTAV)).getByRole('button', { name: 'Add to my words' }));
+    expect(within(seedItem(MIKHTAV)).getByRole('button', { name: 'Adding…' })).toBeDisabled();
+    expect(within(seedItem(KATAV)).getByRole('button', { name: 'Add to my words' })).toBeDisabled();
+    expect(screen.getAllByText('Adding…')).toHaveLength(1);
+    release();
+    spy.mockRestore();
+  });
+
+  it('a failed add shows an alert and re-enables the button', async () => {
+    const user = await renderAt('/roots/כתב');
+    await screen.findByText('None of your words has this root yet.');
+    const spy = vi.spyOn(dbModule, 'addWord').mockRejectedValue(new Error('boom'));
+    await user.click(within(seedItem(MIKHTAV)).getByRole('button', { name: 'Add to my words' }));
+    expect(await within(seedItem(MIKHTAV)).findByRole('alert')).toHaveTextContent(
+      'Could not add this word. Try again.',
+    );
+    expect(within(seedItem(KATAV)).queryByRole('alert')).toBeNull();
+    expect(within(seedItem(MIKHTAV)).getByRole('button', { name: 'Add to my words' })).toBeEnabled();
+    spy.mockRestore();
   });
 
   it('a valid root outside the seed list shows the learner words and no family', async () => {

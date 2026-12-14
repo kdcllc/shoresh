@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addLearner,
   addWord,
+  countDueReviews,
   db,
   deleteStory,
   deleteWord,
@@ -433,6 +434,48 @@ describe('reviews', () => {
     }
     expect(await db.reviews.where('learnerId').equals(me.id).count()).toBe(22);
     expect(await dueReviews(me.id, new Date())).toHaveLength(20);
+  });
+
+  it('countDueReviews is zero when nothing is due', async () => {
+    const me = await addLearner('Me');
+    expect(await countDueReviews(me.id, new Date())).toBe(0);
+    const word = await addWord(me.id, input(SEFER, 'book'));
+    const future = new Date(Date.now() + 86_400_000).toISOString();
+    await saveReview({ ...newReviewState(me.id, word.id, 'he-en', START), dueAt: future });
+    await saveReview({ ...newReviewState(me.id, word.id, 'en-he', START), dueAt: future });
+    expect(await countDueReviews(me.id, new Date())).toBe(0);
+  });
+
+  it('countDueReviews counts every due state, not just the first 20', async () => {
+    const me = await addLearner('Me');
+    for (let i = 0; i < 11; i += 1) {
+      await addWord(me.id, input(SEFER, `book ${i}`));
+      tick();
+    }
+    const now = new Date(Date.now() + 1000);
+    expect(await dueReviews(me.id, now)).toHaveLength(20);
+    expect(await countDueReviews(me.id, now)).toBe(22);
+  });
+
+  it('countDueReviews leaves out another learner', async () => {
+    const me = await addLearner('Me');
+    const dana = await addLearner('Dana');
+    await addWord(me.id, input(SEFER, 'book'));
+    await addWord(dana.id, input(MELEKH, 'king'));
+    await addWord(dana.id, input(SHALOM, 'peace'));
+    const now = new Date(Date.now() + 1000);
+    expect(await countDueReviews(me.id, now)).toBe(2);
+    expect(await countDueReviews(dana.id, now)).toBe(4);
+  });
+
+  it('countDueReviews counts a card due exactly at now and not one a millisecond later', async () => {
+    const me = await addLearner('Me');
+    const word = await addWord(me.id, input(SEFER, 'book'));
+    const now = new Date('2026-12-11T13:00:00.000Z');
+    await saveReview({ ...newReviewState(me.id, word.id, 'he-en', START), dueAt: now.toISOString() });
+    await saveReview({ ...newReviewState(me.id, word.id, 'en-he', START), dueAt: new Date(now.getTime() + 1).toISOString() });
+    expect(await countDueReviews(me.id, now)).toBe(1);
+    expect(await countDueReviews(me.id, now)).toBe((await dueReviews(me.id, now)).length);
   });
 
   it('saveReview replaces the row with the same id', async () => {

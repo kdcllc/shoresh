@@ -4,6 +4,10 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  build: {
+    // Fonts are always files: the Content-Security-Policy has font-src 'self' and no data:.
+    assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf|eot)$/i.test(file) ? false : undefined),
+  },
   plugins: [
     react(),
     VitePWA({
@@ -19,8 +23,8 @@ export default defineConfig({
         scope: '/',
         display: 'standalone',
         categories: ['education'],
-        background_color: '#fbf8f1',
-        theme_color: '#1f4e79',
+        background_color: '#f5eee1',
+        theme_color: '#f5eee1',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },

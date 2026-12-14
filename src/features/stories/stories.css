@@ -1,26 +1,80 @@
 /* Stories screen. Logical properties only (docs/HEBREW.md, "Rendering"). */
 
-.stories-section {
-  margin-block: 1.5rem;
-  padding-block-start: 0.5rem;
-  border-block-start: 1px solid var(--border);
+.stories-page .tab-panel > h2 {
+  margin-block: var(--space-2);
 }
 
-.stories-section > h2 {
-  margin-block: 0.5rem;
+/* After a delete the focused heading lands below the toast, which is at the top on phones. */
+@media (max-width: 47.9375rem) {
+  .stories-page .tab-panel > h2 {
+    scroll-margin-block-start: calc(env(safe-area-inset-top) + 8rem);
+  }
 }
+
+.stories-page .tab-panel > h2:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.stories-page .tab-panel .actions .error,
+.stories-page .tab-panel .error {
+  margin-block: var(--space-2);
+}
+
+.story-steps {
+  margin-block: var(--space-4);
+  padding-inline-start: var(--space-5);
+}
+
+.story-steps > li {
+  margin-block-end: var(--space-4);
+  padding-inline-start: var(--space-1);
+}
+
+.story-steps > li > p {
+  margin-block: 0 var(--space-2);
+}
+
+.story-steps .step-title {
+  font-weight: 600;
+}
+
+/* --- word picker --- */
 
 .story-words {
+  min-inline-size: 0;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
-  padding-block: 0.5rem;
-  padding-inline: 0.75rem;
+  border-radius: var(--radius-sm);
+  padding-block: var(--space-2);
+  padding-inline: var(--space-3);
   margin-inline: 0;
+  margin-block: var(--space-3);
 }
 
 .story-words legend {
   font-weight: 600;
-  padding-inline: 0.25rem;
+  padding-inline: var(--space-1);
+}
+
+.story-picker-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block-end: var(--space-2);
+}
+
+.story-picker-tools .story-filter {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+}
+
+.story-word-scroll {
+  max-block-size: 16rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-inline-end: var(--space-2);
 }
 
 .story-word-list {
@@ -28,13 +82,27 @@
   margin-block: 0;
   padding-inline-start: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-  gap: 0.25rem 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  gap: var(--space-1) var(--space-4);
 }
 
 .story-word {
   min-block-size: 2.75rem;
+  padding-block: 0.375rem;
   cursor: pointer;
+}
+
+/* The box lines up with the centre of the first line of the Hebrew word (1.2rem at 1.6). */
+.story-word > input {
+  margin-block-start: calc((1.2rem * 1.6 - 1.5rem) / 2);
+}
+
+/* Hebrew and English share one wrapping text: a phrase wraps between its words, and a word
+   breaks inside itself only when it alone is wider than the line. */
+.story-word-text {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
 }
 
 .story-word-hebrew {
@@ -45,21 +113,55 @@
   color: var(--muted);
 }
 
+.story-picker-empty {
+  margin-block: var(--space-2);
+}
+
+/* --- notices next to the buttons --- */
+
+.stories-page .notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+}
+
+.stories-page .actions {
+  scroll-margin-block-start: var(--space-4);
+}
+
+.stories-page .step-actions {
+  margin-block: var(--space-2);
+}
+
+/* --- story --- */
+
 .story-view {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding-block: 1rem;
-  padding-inline: 1rem;
-  margin-block: 1rem;
+  border-radius: var(--radius);
+  padding-block: var(--space-4);
+  padding-inline: var(--space-4);
+  margin-block: var(--space-4);
+}
+
+.story-view .story-title.he {
+  font-size: 1.5rem;
 }
 
 .story-title {
-  margin-block: 0 0.5rem;
+  margin-block: 0 var(--space-2);
 }
 
 .story-toggle {
-  margin-block-end: 0.75rem;
+  inline-size: fit-content;
+  margin-block-end: var(--space-3);
+  cursor: pointer;
+}
+
+.story-toggle input {
+  min-block-size: 0;
 }
 
 .story-lines {
@@ -69,46 +171,71 @@
 }
 
 .story-line {
-  margin-block-end: 1rem;
+  margin-block-end: var(--space-5);
 }
 
 .story-line .story-hebrew {
   display: block;
-  font-size: 1.6rem;
-  line-height: 1.7;
+  font-size: 1.75rem;
+  line-height: 1.9;
   text-align: start;
   margin-block: 0;
 }
 
 .story-line .story-english {
   color: var(--muted);
+  font-size: 0.95rem;
   text-align: start;
-  margin-block: 0.125rem 0;
+  margin-block: var(--space-1) 0;
 }
+
+/* --- saved list --- */
 
 .story-list {
   list-style: none;
-  margin-block: 0;
+  margin-block: var(--space-3);
   padding-inline-start: 0;
+  display: grid;
+  gap: var(--space-3);
 }
 
 .story-item {
-  border-block-end: 1px solid var(--border);
-  padding-block: 0.75rem;
+  min-inline-size: 0;
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
 }
 
 .story-item-head {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .story-item-title {
   font-weight: 600;
   font-size: 1.1rem;
+  overflow-wrap: anywhere;
 }
 
 .story-item .actions {
-  margin-block: 0.5rem;
+  margin-block: var(--space-3) 0;
+}
+
+.story-item .story-view {
+  margin-block-end: 0;
+}
+
+.story-view-compact {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin-block: var(--space-3) 0;
+}
+
+.story-paste {
+  unicode-bidi: plaintext;
 }
