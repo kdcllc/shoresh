@@ -7,6 +7,13 @@
       "source": "kdcllc/skills",
       "sourceType": "github"
     },
+    "autonomous-parallel-delivery": {
+      "commit": "d7f8ce6479e3c0799ac2d536970d9dafe8b43e3e",
+      "computedHash": "3363a7e957528c4cb2660c2015a285a9596bf9458a0db75ec925414a667228c9",
+      "skillPath": "skills/autonomous-parallel-delivery/SKILL.md",
+      "source": "kdcllc/skills",
+      "sourceType": "github"
+    },
     "typescript-advanced-types": {
       "commit": "36715e2bc3094d584612ec4cf91d290bfb526ac8",
       "computedHash": "34c5b3863fde1fc85981ac583ecaf0140471b374d0b7002ac5bc0bea2cf38b24",
