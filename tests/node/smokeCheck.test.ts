@@ -2,13 +2,16 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { checkSite, waitForSite } from '../../scripts/smoke-check';
 
 const SCRIPT = resolve(__dirname, '../../scripts/smoke-check.ts');
 const INDEX = '<!doctype html><title>shoresh build 1</title>';
 const SW = 'self.addEventListener("fetch", () => {}); // build 1';
 const BASE = 'https://site.test';
+
+const BUILD = 'abc123def';
+const HEALTH_OK = JSON.stringify({ ok: true, build: BUILD });
 
 let root: string;
 let dist: string;
@@ -19,6 +22,15 @@ beforeAll(() => {
   mkdirSync(dist);
   writeFileSync(join(dist, 'index.html'), INDEX);
   writeFileSync(join(dist, 'sw.js'), SW);
+});
+
+// CI defines GITHUB_SHA, so every test sets or clears it itself.
+beforeEach(() => {
+  vi.stubEnv('GITHUB_SHA', '');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 afterAll(() => {
@@ -36,6 +48,7 @@ const healthy: Record<string, Served> = {
   '/words/import': { body: INDEX },
   '/sw.js': { body: SW },
   '/manifest.webmanifest': { body: '{}', headers: { 'content-type': 'application/manifest+json' } },
+  '/api/health': { body: HEALTH_OK, headers: { 'content-type': 'application/json' } },
 };
 
 /** A fake fetch serving `routes` (merged over the healthy site); records every requested URL. */
@@ -60,7 +73,7 @@ describe('checkSite', () => {
     expect(await checkSite({ baseUrl: BASE, distDir: dist, fetch: fetchFn })).toEqual([]);
     const urls = fetchFn.mock.calls.map((c) => String(c[0]));
     expect(urls).toEqual(
-      expect.arrayContaining([`${BASE}/`, `${BASE}/words/import`, `${BASE}/sw.js`, `${BASE}/manifest.webmanifest`]),
+      expect.arrayContaining([`${BASE}/`, `${BASE}/words/import`, `${BASE}/sw.js`, `${BASE}/manifest.webmanifest`, `${BASE}/api/health`]),
     );
   });
 
@@ -129,13 +142,55 @@ describe('checkSite', () => {
   });
 });
 
+describe('API health', () => {
+  const check = (health: Served | Error) => checkSite({ baseUrl: BASE, distDir: dist, fetch: fakeFetch({ '/api/health': health }) });
+
+  it('accepts a healthy API when GITHUB_SHA is not set', async () => {
+    expect(await check({ body: JSON.stringify({ ok: true, build: 'anything' }) })).toEqual([]);
+  });
+
+  it('accepts a healthy API with the same build as GITHUB_SHA', async () => {
+    vi.stubEnv('GITHUB_SHA', BUILD);
+    expect(await check({ body: HEALTH_OK })).toEqual([]);
+  });
+
+  it('rejects a 503 (settings missing)', async () => {
+    expect(await check({ status: 503, body: JSON.stringify({ code: 'not-configured' }) })).toEqual(['/api/health: expected status 200, got 503']);
+  });
+
+  it('rejects a different build than GITHUB_SHA', async () => {
+    vi.stubEnv('GITHUB_SHA', BUILD);
+    expect(await check({ body: JSON.stringify({ ok: true, build: 'old' }) })).toEqual([`/api/health: expected build ${BUILD}, got old`]);
+  });
+
+  it('rejects an answer with no build when GITHUB_SHA is set', async () => {
+    vi.stubEnv('GITHUB_SHA', BUILD);
+    expect(await check({ body: JSON.stringify({ ok: true }) })).toEqual([`/api/health: expected build ${BUILD}, got (none)`]);
+  });
+
+  it('rejects an HTML answer (the single-page fallback)', async () => {
+    const problems = await check({ body: INDEX, headers: { 'content-type': 'text/html' } });
+    expect(problems).toEqual(['/api/health: expected a JSON body, got text/html that is not JSON']);
+  });
+
+  it('rejects ok: false and a non-object body', async () => {
+    expect(await check({ body: JSON.stringify({ ok: false }) })).toEqual(['/api/health: expected ok: true in the body']);
+    expect(await check({ body: 'null' })).toEqual(['/api/health: expected ok: true in the body']);
+  });
+
+  it('rejects a redirect and an unreachable API', async () => {
+    expect(await check({ status: 302, headers: { location: '/' } })).toEqual(['/api/health: expected status 200, got 302']);
+    expect(await check(new Error('boom'))).toEqual([`/api/health: expected a response from ${BASE}/api/health, got error: boom`]);
+  });
+});
+
 describe('waitForSite', () => {
   it('stops early once the site turns healthy', async () => {
     let calls = 0;
     const flaky = vi.fn(async (input: Parameters<typeof fetch>[0]) => {
       calls++;
-      // The first full check (5 requests) sees a stale sw.js; later checks are healthy.
-      const stale = calls <= 5;
+      // The first full check (6 requests) sees a stale sw.js; later checks are healthy.
+      const stale = calls <= 6;
       return fakeFetch(stale ? { '/sw.js': { body: 'old' } } : {})(input);
     }) as unknown as typeof fetch;
     const delay = vi.fn(async () => {});
@@ -145,7 +200,7 @@ describe('waitForSite', () => {
     expect(delay).toHaveBeenCalledTimes(1);
     expect(delay).toHaveBeenCalledWith(7);
     expect(log).toHaveBeenCalledTimes(1);
-    expect(calls).toBe(10);
+    expect(calls).toBe(12);
   });
 
   it('uses exactly the given attempts when never healthy and returns the last problems', async () => {

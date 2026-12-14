@@ -1,7 +1,10 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/icons/*", "/*.{js,css,json,webmanifest,png,svg,woff,woff2,txt}"]
+    "exclude": ["/api/*", "/assets/*", "/icons/*", "/*.{js,css,json,webmanifest,png,svg,woff,woff2,txt}"]
+  },
+  "platform": {
+    "apiRuntime": "node:22"
   },
   "routes": [
     { "route": "/sw.js", "headers": { "Cache-Control": "no-cache" } },

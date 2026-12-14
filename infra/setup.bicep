@@ -4,7 +4,9 @@
 //   3. the CNAME record in the existing DNS zone, pointing at the site's default host name
 //   4. the custom domain (main.bicep again), which needs the CNAME to exist
 //   5. the GitHub identities and their roles (modules/github-access.bicep)
-// Only the one CNAME record in the zone is touched.
+//   6. the sender address shoresh@<emailDomain> on the existing email domain (modules/email-sender.bicep)
+//   7. the storage account and the site's application settings (modules/account-service.bicep)
+// Only the one CNAME record in the zone and the one sender username are added; nothing else there is touched.
 targetScope = 'subscription'
 
 @description('Region for the resource group and the site.')
@@ -26,6 +28,18 @@ param dnsZoneResourceGroup string
 
 @description('Subject prefix GitHub puts in its tokens (repository sub_claim_prefix).')
 param githubSubjectPrefix string
+
+@description('Resource group of the existing email service and Communication Services resource.')
+param emailResourceGroup string
+
+@description('Name of the existing email service.')
+param emailServiceName string
+
+@description('Name of the existing Communication Services resource.')
+param communicationServiceName string
+
+@description('Existing, verified email domain the sign-in codes are sent from, for example moedim.dev.')
+param emailDomain string
 
 // shoresh.moedim.dev in zone moedim.dev -> shoresh
 var recordName = substring(customDomain, 0, length(customDomain) - length(dnsZoneName) - 1)
@@ -74,6 +88,32 @@ module githubAccess 'modules/github-access.bicep' = {
     location: location
     githubSubjectPrefix: githubSubjectPrefix
   }
+}
+
+module emailSender 'modules/email-sender.bicep' = {
+  scope: resourceGroup(emailResourceGroup)
+  name: 'shoresh-email-sender'
+  params: {
+    emailServiceName: emailServiceName
+    emailDomain: emailDomain
+  }
+}
+
+module accountService 'modules/account-service.bicep' = {
+  scope: rg
+  name: 'shoresh-account-service'
+  params: {
+    location: location
+    siteName: siteName
+    customDomain: customDomain
+    emailResourceGroup: emailResourceGroup
+    communicationServiceName: communicationServiceName
+    senderAddress: 'shoresh@${emailDomain}'
+  }
+  dependsOn: [
+    siteDomain
+    emailSender
+  ]
 }
 
 output deployClientId string = githubAccess.outputs.deployClientId

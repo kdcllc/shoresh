@@ -1,4 +1,5 @@
-// Post-deploy smoke check: proves a base URL serves exactly the build in a dist folder.
+// Post-deploy smoke check: proves a base URL serves exactly the build in a dist folder and that its
+// API answers GET /api/health with ok: true (and, when GITHUB_SHA is set, with that build).
 // Usage: node scripts/smoke-check.ts <base-url> <dist-dir> [--attempts N] [--delay-ms N]
 // Exit codes: 0 healthy, 1 check failed, 2 usage error. Runs with Node type stripping, no dependencies.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
@@ -94,6 +95,27 @@ async function checkCsp(doFetch: FetchFn, baseUrl: string): Promise<string[]> {
   return [];
 }
 
+async function checkHealth(doFetch: FetchFn, baseUrl: string): Promise<string[]> {
+  const path = '/api/health';
+  const fetched = await fetchPath(doFetch, baseUrl, path);
+  if (fetched.problem !== undefined) return [fetched.problem];
+  const { res, body } = fetched;
+  if (res.status !== 200) return [`${path}: expected status 200, got ${res.status}`];
+  let data: unknown;
+  try {
+    data = JSON.parse(body.toString('utf8'));
+  } catch {
+    return [`${path}: expected a JSON body, got ${res.headers.get('content-type') ?? 'no content type'} that is not JSON`];
+  }
+  const answer = typeof data === 'object' && data !== null ? (data as { ok?: unknown; build?: unknown }) : {};
+  if (answer.ok !== true) return [`${path}: expected ok: true in the body`];
+  const expectedBuild = process.env.GITHUB_SHA;
+  if (expectedBuild && answer.build !== expectedBuild) {
+    return [`${path}: expected build ${expectedBuild}, got ${typeof answer.build === 'string' ? answer.build : '(none)'}`];
+  }
+  return [];
+}
+
 /** Resolves to a list of problems; empty means the site serves exactly this build. */
 export async function checkSite(options: CheckOptions): Promise<string[]> {
   const doFetch = options.fetch ?? fetch;
@@ -105,6 +127,7 @@ export async function checkSite(options: CheckOptions): Promise<string[]> {
     checkBody(doFetch, options.baseUrl, '/sw.js', sw, 'sw.js'),
     checkManifest(doFetch, options.baseUrl),
     checkCsp(doFetch, options.baseUrl),
+    checkHealth(doFetch, options.baseUrl),
   ]);
   return results.flat();
 }
