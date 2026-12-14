@@ -1,6 +1,6 @@
 // JSON export and import of one learner's data (docs/DATA_MODEL.md, "Export file").
 
-import { db } from './db';
+import { db, recordChanges } from './db';
 import type { ExportFile, Learner, ReviewState, Story, Word } from '../domain/types';
 
 const NOT_SHORESH = 'Not a Shoresh export file';
@@ -71,11 +71,15 @@ export async function importLearner(
     throw new Error(NOT_SHORESH);
   }
 
-  await db.transaction('rw', [db.learners, db.words, db.reviews, db.stories], async () => {
+  await db.transaction('rw', [db.learners, db.words, db.reviews, db.stories, db.outbox, db.settings], async () => {
     await db.learners.put(learner);
     await db.words.bulkPut(words as Word[]);
     await db.reviews.bulkPut(reviews as ReviewState[]);
     await db.stories.bulkPut(stories as Story[]);
+    await recordChanges('learners', [learner.id]);
+    await recordChanges('words', words.map((w) => w.id));
+    await recordChanges('reviews', reviews.map((r) => r.id));
+    await recordChanges('stories', stories.map((s) => s.id));
   });
 
   return { learner, words: words.length, reviews: reviews.length, stories: stories.length };

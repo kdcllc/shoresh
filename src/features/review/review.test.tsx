@@ -397,11 +397,13 @@ describe('ReviewPage', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const original = db.reviews.put.bind(db.reviews);
-    const spy = vi.spyOn(db.reviews, 'put').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
+    // The save now runs in one rw transaction over `reviews`; a transaction held open would also
+    // hold back the new learner's reads, so the save is held just before its transaction starts.
+    const original = db.transaction.bind(db) as (...args: unknown[]) => Promise<unknown>;
+    const spy = vi.spyOn(db, 'transaction').mockImplementationOnce((async (...args: unknown[]) => {
       await gate;
       return original(...args);
-    }) as typeof original);
+    }) as unknown as typeof db.transaction);
     await user.keyboard('3');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
     expect(await screen.findByText('1 of 2')).toBeInTheDocument();
@@ -426,11 +428,13 @@ describe('ReviewPage', () => {
     const gate = new Promise<void>((_, reject) => {
       fail = () => reject(new Error('disk full'));
     });
-    const original = db.reviews.put.bind(db.reviews);
-    const spy = vi.spyOn(db.reviews, 'put').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
+    // The save now runs in one rw transaction over `reviews`; a transaction held open would also
+    // hold back the new learner's reads, so the save is held just before its transaction starts.
+    const original = db.transaction.bind(db) as (...args: unknown[]) => Promise<unknown>;
+    const spy = vi.spyOn(db, 'transaction').mockImplementationOnce((async (...args: unknown[]) => {
       await gate;
       return original(...args);
-    }) as typeof original);
+    }) as unknown as typeof db.transaction);
     await user.click(screen.getByRole('button', { name: 'Good' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
     expect(await screen.findByText('1 of 2')).toBeInTheDocument();

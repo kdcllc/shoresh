@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { addLearner, addWord, db, deleteWord, ensureDefaultLearner, getSetting, listLearners, listWords } from '../../data/db';
@@ -488,7 +489,7 @@ describe('SettingsPage', () => {
       });
       const original = db.learners.add.bind(db.learners);
       vi.spyOn(db.learners, 'add').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
-        await gate;
+        await Dexie.waitFor(gate);
         return original(...args);
       }) as typeof original);
       await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Eli{Enter}');

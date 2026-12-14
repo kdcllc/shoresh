@@ -1,9 +1,12 @@
+import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   addLearner,
   addWord,
   countDueReviews,
   db,
+  SYNC_CLOCK_KEY,
+  subscribeOutbox,
   deleteStory,
   deleteWord,
   dueReviews,
@@ -74,9 +77,9 @@ afterEach(() => {
 });
 
 describe('database schema', () => {
-  it('is the Dexie database "shoresh" version 1 with exactly the documented tables and indexes', () => {
+  it('is the Dexie database "shoresh" version 2 with exactly the documented tables and indexes', () => {
     expect(db.name).toBe('shoresh');
-    expect(db.verno).toBe(1);
+    expect(db.verno).toBe(2);
     const schema = Object.fromEntries(
       db.tables.map((t) => [
         t.name,
@@ -89,7 +92,47 @@ describe('database schema', () => {
       reviews: ['[learnerId+dueAt]', 'dueAt', 'id', 'learnerId', 'wordId'],
       stories: ['createdAt', 'id', 'learnerId'],
       settings: ['key'],
+      outbox: ['key'],
     });
+  });
+
+  it('upgrades a version 1 database to version 2 with every row unchanged', async () => {
+    db.close();
+    await Dexie.delete('shoresh');
+    const old = new Dexie('shoresh');
+    old.version(1).stores({
+      learners: 'id',
+      words: 'id, learnerId, searchKey, root, [learnerId+root], updatedAt',
+      reviews: 'id, learnerId, wordId, dueAt, [learnerId+dueAt]',
+      stories: 'id, learnerId, createdAt',
+      settings: 'key',
+    });
+    const learner = { id: 'l1', name: 'Me', createdAt: START.toISOString() };
+    const word = {
+      ...input(MELEKH, 'king'),
+      id: 'w1',
+      learnerId: 'l1',
+      searchKey: 'מלכ',
+      createdAt: START.toISOString(),
+      updatedAt: START.toISOString(),
+    };
+    const review = newReviewState('l1', 'w1', 'he-en', START);
+    const st = story('l1', 's1', START.toISOString());
+    await old.table('learners').put(learner);
+    await old.table('words').put(word);
+    await old.table('reviews').put(review);
+    await old.table('stories').put(st);
+    await old.table('settings').put({ key: 'activeLearnerId', value: 'l1' });
+    old.close();
+
+    await db.open();
+    expect(db.verno).toBe(2);
+    expect(await db.learners.toArray()).toEqual([learner]);
+    expect(await db.words.toArray()).toEqual([word]);
+    expect(await db.reviews.toArray()).toEqual([review]);
+    expect(await db.stories.toArray()).toEqual([st]);
+    expect(await getSetting('activeLearnerId', '')).toBe('l1');
+    expect(await db.outbox.count()).toBe(0);
   });
 });
 
@@ -508,5 +551,198 @@ describe('stories', () => {
     await deleteStory(newer.id);
     expect(await listStories(me.id)).toEqual([renamed]);
     expect(await listStories(dana.id)).toEqual([danas]);
+  });
+});
+
+describe('outbox', () => {
+  async function keys(): Promise<string[]> {
+    return (await db.outbox.toArray()).map((r) => r.key).sort();
+  }
+
+  async function reset(): Promise<void> {
+    await db.outbox.clear();
+  }
+
+  it('ensureDefaultLearner records the created learner once, and nothing when one exists', async () => {
+    const me = await ensureDefaultLearner();
+    expect(await keys()).toEqual([`learners:${me.id}`]);
+    await reset();
+    await ensureDefaultLearner();
+    expect(await keys()).toEqual([]);
+  });
+
+  it('addLearner records the learner; a failing add leaves no row', async () => {
+    const a = await addLearner('A');
+    expect(await keys()).toEqual([`learners:${a.id}`]);
+    await reset();
+    vi.spyOn(db.learners, 'add').mockRejectedValueOnce(new Error('disk full'));
+    await expect(addLearner('B')).rejects.toThrow('disk full');
+    expect(await keys()).toEqual([]);
+  });
+
+  it('renameLearner records the learner, and nothing for a missing one', async () => {
+    const a = await addLearner('A');
+    await reset();
+    await renameLearner('nope', 'X');
+    expect(await keys()).toEqual([]);
+    await renameLearner(a.id, 'B');
+    expect(await keys()).toEqual([`learners:${a.id}`]);
+  });
+
+  it('addWord records the word and both review states; a failing review add leaves none', async () => {
+    const me = await addLearner('Me');
+    await reset();
+    const w = await addWord(me.id, input(MELEKH, 'king'));
+    expect(await keys()).toEqual([`reviews:${w.id}:en-he`, `reviews:${w.id}:he-en`, `words:${w.id}`].sort());
+    await reset();
+    vi.spyOn(db.reviews, 'bulkAdd').mockRejectedValueOnce(new Error('disk full'));
+    await expect(addWord(me.id, input(SEFER, 'book'))).rejects.toThrow('disk full');
+    expect(await keys()).toEqual([]);
+    expect(await db.words.count()).toBe(1);
+  });
+
+  it('updateWord records the word, and nothing for a missing one', async () => {
+    const me = await addLearner('Me');
+    const w = await addWord(me.id, input(MELEKH, 'king'));
+    await reset();
+    await updateWord('nope', { english: 'x' });
+    expect(await keys()).toEqual([]);
+    vi.spyOn(db.words, 'put').mockRejectedValueOnce(new Error('disk full'));
+    await expect(updateWord(w.id, { english: 'ruler' })).rejects.toThrow('disk full');
+    expect(await keys()).toEqual([]);
+    await updateWord(w.id, { english: 'ruler' });
+    expect(await keys()).toEqual([`words:${w.id}`]);
+  });
+
+  it('deleteWord records the word and each of its reviews as rows whose data is gone', async () => {
+    const me = await addLearner('Me');
+    const w = await addWord(me.id, input(MELEKH, 'king'));
+    await reset();
+    vi.spyOn(db.words, 'delete').mockRejectedValueOnce(new Error('disk full'));
+    await expect(deleteWord(w.id)).rejects.toThrow('disk full');
+    expect(await keys()).toEqual([]);
+    expect(await db.reviews.count()).toBe(2);
+    await deleteWord(w.id);
+    expect(await keys()).toEqual([`reviews:${w.id}:en-he`, `reviews:${w.id}:he-en`, `words:${w.id}`].sort());
+    expect(await db.words.count()).toBe(0);
+    expect(await db.reviews.count()).toBe(0);
+  });
+
+  it('saveReview records the review; a failing put leaves no row', async () => {
+    const me = await addLearner('Me');
+    const w = await addWord(me.id, input(MELEKH, 'king'));
+    await reset();
+    const state = (await db.reviews.toArray())[0];
+    if (!state) throw new Error('no review');
+    vi.spyOn(db.reviews, 'put').mockRejectedValueOnce(new Error('disk full'));
+    await expect(saveReview(state)).rejects.toThrow('disk full');
+    expect(await keys()).toEqual([]);
+    await saveReview(state);
+    expect(await keys()).toEqual([`reviews:${state.id}`]);
+    expect(state.wordId).toBe(w.id);
+  });
+
+  it('saveStory and deleteStory record the story; a failing put leaves no row', async () => {
+    const me = await addLearner('Me');
+    await reset();
+    const st = story(me.id, 's1', START.toISOString());
+    vi.spyOn(db.stories, 'put').mockRejectedValueOnce(new Error('disk full'));
+    await expect(saveStory(st)).rejects.toThrow('disk full');
+    expect(await keys()).toEqual([]);
+    await saveStory(st);
+    expect(await keys()).toEqual(['stories:s1']);
+    await reset();
+    await deleteStory('s1');
+    expect(await keys()).toEqual(['stories:s1']);
+    expect(await db.stories.count()).toBe(0);
+    await reset();
+    await deleteStory('missing');
+    expect(await keys()).toEqual([]);
+  });
+
+  it('never records settings', async () => {
+    await setSetting('activeLearnerId', 'x');
+    expect(await keys()).toEqual([]);
+  });
+
+  it('changedAt is the current time, and later than the pending row for the same key', async () => {
+    const me = await addLearner('Me');
+    const first = (await db.outbox.get(`learners:${me.id}`))?.changedAt;
+    expect(first).toBe(START.toISOString());
+    await renameLearner(me.id, 'A'); // same clock reading
+    const second = (await db.outbox.get(`learners:${me.id}`))?.changedAt as string;
+    expect(Date.parse(second)).toBeGreaterThan(Date.parse(first as string));
+    tick(5000);
+    await renameLearner(me.id, 'B');
+    expect((await db.outbox.get(`learners:${me.id}`))?.changedAt).toBe(new Date(Date.now()).toISOString());
+  });
+
+  it('an edit with the clock 10 minutes behind the pending row is still later', async () => {
+    const me = await addLearner('Me');
+    const w = await addWord(me.id, input(MELEKH, 'king'));
+    tick(60_000);
+    await updateWord(w.id, { english: 'ruler' });
+    const before = (await db.outbox.get(`words:${w.id}`))?.changedAt as string;
+    tick(-10 * 60_000);
+    await updateWord(w.id, { english: 'monarch' });
+    const after = (await db.outbox.get(`words:${w.id}`))?.changedAt as string;
+    expect(Date.parse(after)).toBeGreaterThan(Date.parse(before));
+  });
+
+  it('an edit with the clock behind the newest pushed or applied time is later than it', async () => {
+    const me = await addLearner('Me');
+    await reset();
+    const future = new Date(Date.now() + 3_600_000).toISOString();
+    await setSetting(SYNC_CLOCK_KEY, future);
+    await renameLearner(me.id, 'A');
+    const at = (await db.outbox.get(`learners:${me.id}`))?.changedAt as string;
+    expect(Date.parse(at)).toBeGreaterThan(Date.parse(future));
+  });
+
+  it('subscribers are called after a local change commits, and stop when unsubscribed', async () => {
+    const listener = vi.fn();
+    const stop = subscribeOutbox(listener);
+    const me = await addLearner('Me');
+    expect(listener).toHaveBeenCalledTimes(1);
+    await addWord(me.id, input(MELEKH, 'king')); // one transaction, one call
+    expect(listener).toHaveBeenCalledTimes(2);
+    stop();
+    await renameLearner(me.id, 'B');
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('outbox: forced failures', () => {
+  it('ensureDefaultLearner leaves no learner and no outbox row when the add fails', async () => {
+    vi.spyOn(db.learners, 'add').mockRejectedValueOnce(new Error('disk full'));
+    await expect(ensureDefaultLearner()).rejects.toThrow('disk full');
+    expect(await db.outbox.count()).toBe(0);
+    expect(await db.learners.count()).toBe(0);
+  });
+
+  it('renameLearner leaves the name and the outbox unchanged when the update fails', async () => {
+    const a = await addLearner('A');
+    await db.outbox.clear();
+    vi.spyOn(db.learners, 'update').mockRejectedValueOnce(new Error('disk full'));
+    await expect(renameLearner(a.id, 'B')).rejects.toThrow('disk full');
+    expect(await db.outbox.count()).toBe(0);
+    expect((await db.learners.get(a.id))?.name).toBe('A');
+  });
+
+  it('deleteStory keeps the story and adds no outbox row when the delete fails', async () => {
+    const me = await addLearner('Me');
+    await saveStory(story(me.id, 's1', START.toISOString()));
+    await db.outbox.clear();
+    vi.spyOn(db.stories, 'delete').mockRejectedValueOnce(new Error('disk full'));
+    await expect(deleteStory('s1')).rejects.toThrow('disk full');
+    expect(await db.outbox.count()).toBe(0);
+    expect(await db.stories.count()).toBe(1);
+  });
+
+  it('an extreme stored clock does not make a local save throw', async () => {
+    await setSetting(SYNC_CLOCK_KEY, new Date(8.64e15).toISOString());
+    const me = await addLearner('Me');
+    const row = await db.outbox.get(`learners:${me.id}`);
+    expect(Number.isNaN(Date.parse(row?.changedAt as string))).toBe(false);
   });
 });
