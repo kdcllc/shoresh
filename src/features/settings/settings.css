@@ -1,0 +1,111 @@
+/* Settings: four cards. Logical properties only (docs/HEBREW.md, "Rendering"). */
+
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.settings-card h2 {
+  margin-block-start: 0;
+}
+
+.settings-card p {
+  margin-block: var(--space-2);
+}
+
+.settings-card .hint {
+  margin-block: var(--space-2) 0;
+}
+
+.theme-options {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+.settings-sample {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.settings-sample .hint {
+  margin-block: 0;
+}
+
+.sample-word {
+  font-size: 1.6rem;
+}
+
+.learner-list {
+  list-style: none;
+  margin-block: var(--space-2);
+  margin-inline: 0;
+  padding: 0;
+}
+
+.learner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border);
+}
+
+.learner-row:last-child {
+  border-block-end: 0;
+}
+
+.learner-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 1 1 8rem;
+  min-inline-size: 0;
+}
+
+.learner-name > bdi {
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+}
+
+.learner-row > button {
+  flex: 0 0 auto;
+}
+
+.learner-row .inline-form {
+  flex: 1 1 100%;
+  margin-block: 0;
+}
+
+.settings-card .inline-form {
+  align-items: flex-start;
+}
+
+/* A name box with its error directly under it, above the buttons. */
+.settings-card .name-field {
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+
+.settings-card .name-field input {
+  inline-size: 100%;
+}
+
+.settings-card .name-field .error {
+  margin-block: var(--space-1) 0;
+}
+
+.settings-card .inline-form label[for='new-learner'] {
+  flex: 1 1 100%;
+  font-weight: 600;
+}
+
+.settings-card [role='status'],
+.settings-card [role='alert'] {
+  margin-block-start: var(--space-3);
+}

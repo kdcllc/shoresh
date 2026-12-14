@@ -1,9 +1,12 @@
-// Settings: niqqud display, learner profiles, and JSON export/import of a learner's words.
+// Settings: theme, niqqud display, learner profiles, and JSON export/import of a learner's words.
 
-import { useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { HebrewText } from '../../components/HebrewText';
 import { exportLearner, importLearner } from '../../data/exportImport';
 import type { Learner } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
+import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../../state/theme';
+import './settings.css';
 
 const NOT_SHORESH = 'Not a Shoresh export file';
 
@@ -33,39 +36,124 @@ function readFileText(file: File): Promise<string> {
   });
 }
 
-function LearnerRow({ learner, active }: { learner: Learner; active: boolean }) {
+const NAME_ERROR = 'Enter a name.';
+
+type Message = { kind: 'ok' | 'error'; text: ReactNode };
+
+function MessageLine({ message }: { message: Message | null }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  // It shows below the button, often behind the bottom bar on a phone: bring it into view.
+  useEffect(() => {
+    if (message) ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [message]);
+  if (!message) return null;
+  return (
+    <p ref={ref} className={message.kind === 'error' ? 'error' : 'notice'} role={message.kind === 'error' ? 'alert' : 'status'}>
+      {message.text}
+    </p>
+  );
+}
+
+/** Shown directly under a name box; scrolls clear of the bottom bar when it appears. */
+function NameError({ id }: { id: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
+  return (
+    <p ref={ref} id={id} className="error">
+      {NAME_ERROR}
+    </p>
+  );
+}
+
+const THEMES: { value: ThemeChoice; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+function LearnerRow({
+  learner,
+  active,
+  onMessage,
+}: {
+  learner: Learner;
+  active: boolean;
+  onMessage: (message: Message | null) => void;
+}) {
   const { renameLearner } = useAppState();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(learner.name);
+  const [error, setError] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const renameRef = useRef<HTMLButtonElement>(null);
+  // What to focus after the next render: the name box (opening) or the Rename button (closing).
+  const focusNext = useRef<'input' | 'rename' | null>(null);
+
+  useLayoutEffect(() => {
+    const target = focusNext.current;
+    if (!target) return;
+    focusNext.current = null;
+    (target === 'input' ? inputRef.current : renameRef.current)?.focus();
+  });
 
   async function onSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (name.trim() === '') return;
+    onMessage(null);
+    if (name.trim() === '') {
+      setError(true);
+      inputRef.current?.focus();
+      return;
+    }
     await renameLearner(learner.id, name);
+    focusNext.current = 'rename';
+    setError(false);
     setEditing(false);
+    onMessage({
+      kind: 'ok',
+      text: (
+        <>
+          Renamed to <bdi>{name.trim()}</bdi>.
+        </>
+      ),
+    });
   }
 
   if (editing) {
+    const errorId = `rename-error-${learner.id}`;
     return (
       <li className="learner-row">
-        <form onSubmit={(e) => void onSave(e)} className="inline-form">
+        <form onSubmit={(e) => void onSave(e)} className="inline-form" noValidate>
           <label htmlFor={`rename-${learner.id}`} className="visually-hidden">
             New name for {learner.name}
           </label>
-          <input
-            id={`rename-${learner.id}`}
-            aria-label={`New name for ${learner.name}`}
-            dir="auto"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
+          <div className="name-field">
+            <input
+              ref={inputRef}
+              id={`rename-${learner.id}`}
+              aria-label={`New name for ${learner.name}`}
+              aria-invalid={error || undefined}
+              aria-describedby={error ? errorId : undefined}
+              dir="auto"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError(false);
+              }}
+            />
+            {error && <NameError id={errorId} />}
+          </div>
           <button type="submit" className="primary">
             Save name
           </button>
           <button
             type="button"
             onClick={() => {
+              onMessage(null);
               setName(learner.name);
+              setError(false);
+              focusNext.current = 'rename';
               setEditing(false);
             }}
           >
@@ -78,13 +166,18 @@ function LearnerRow({ learner, active }: { learner: Learner; active: boolean }) 
 
   return (
     <li className="learner-row">
-      <bdi>{learner.name}</bdi>
-      {active && <span className="badge">active</span>}
+      <span className="learner-name">
+        <bdi>{learner.name}</bdi>
+        {active && <span className="badge">active</span>}
+      </span>
       <button
+        ref={renameRef}
         type="button"
         aria-label={`Rename ${learner.name}`}
         onClick={() => {
+          onMessage(null);
           setName(learner.name);
+          focusNext.current = 'input';
           setEditing(true);
         }}
       >
@@ -96,15 +189,48 @@ function LearnerRow({ learner, active }: { learner: Learner; active: boolean }) 
 
 export function SettingsPage() {
   const { learner, learners, addLearner, showNiqqud, setShowNiqqud, refresh } = useAppState();
+  const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice);
   const [newName, setNewName] = useState('');
-  const [message, setMessage] = useState<{ kind: 'ok' | 'error'; text: ReactNode } | null>(null);
+  const [nameError, setNameError] = useState(false);
+  const [learnerMessage, setLearnerMessage] = useState<Message | null>(null);
+  const [dataMessage, setDataMessage] = useState<Message | null>(null);
+  const [busy, setBusy] = useState(false);
+  const newNameRef = useRef<HTMLInputElement>(null);
+  const adding = useRef(false);
+  // A control loses focus when it is disabled: the one that started the work gets it back.
+  const refocus = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (busy) return;
+    if (document.activeElement === document.body) refocus.current?.focus({ preventScroll: true });
+    refocus.current = null;
+  }, [busy]);
+
+  function onTheme(choice: ThemeChoice) {
+    setTheme(choice);
+    setThemeChoice(choice);
+  }
 
   async function onAddLearner(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (newName.trim() === '') return;
-    const added = await addLearner(newName);
+    if (adding.current) return;
+    if (newName.trim() === '') {
+      setNameError(true);
+      setLearnerMessage(null);
+      newNameRef.current?.focus();
+      return;
+    }
+    setLearnerMessage(null);
+    adding.current = true;
+    let added: Learner;
+    try {
+      added = await addLearner(newName);
+    } finally {
+      adding.current = false;
+    }
     setNewName('');
-    setMessage({
+    setNameError(false);
+    setLearnerMessage({
       kind: 'ok',
       text: (
         <>
@@ -114,8 +240,10 @@ export function SettingsPage() {
     });
   }
 
-  async function onExport() {
-    if (!learner) return;
+  async function onExport(button: HTMLButtonElement) {
+    if (!learner || busy) return;
+    refocus.current = button;
+    setBusy(true);
     try {
       const file = await exportLearner(learner.id);
       const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
@@ -128,9 +256,11 @@ export function SettingsPage() {
       a.remove();
       // Revoke later: revoking right after click() can cancel the download in some browsers.
       setTimeout(() => URL.revokeObjectURL(url), 0);
-      setMessage({ kind: 'ok', text: `Exported ${file.words.length} words.` });
+      setDataMessage({ kind: 'ok', text: `Exported ${file.words.length} words.` });
     } catch (err) {
-      setMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Export failed' });
+      setDataMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Export failed' });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -138,6 +268,8 @@ export function SettingsPage() {
     const input = e.target;
     const file = input.files?.[0];
     if (!file) return;
+    refocus.current = input;
+    setBusy(true);
     try {
       const text = await readFileText(file);
       let data: unknown;
@@ -148,7 +280,7 @@ export function SettingsPage() {
       }
       const result = await importLearner(data);
       refresh();
-      setMessage({
+      setDataMessage({
         kind: 'ok',
         text: (
           <>
@@ -158,55 +290,94 @@ export function SettingsPage() {
         ),
       });
     } catch (err) {
-      setMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Import failed' });
+      setDataMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Import failed' });
     } finally {
       input.value = '';
+      setBusy(false);
     }
   }
 
   return (
     <section className="settings-page">
-      <h1>Settings</h1>
+      <div className="page-head">
+        <h1>Settings</h1>
+      </div>
 
-      <section aria-labelledby="settings-display">
-        <h2 id="settings-display">Display</h2>
-        <div className="check-field">
+      <section className="card settings-card" aria-labelledby="settings-appearance">
+        <h2 id="settings-appearance">Appearance</h2>
+        <div role="radiogroup" aria-label="Theme" className="theme-options">
+          {THEMES.map((t) => (
+            <label key={t.value} className="check-field">
+              <input
+                type="radio"
+                name="theme"
+                value={t.value}
+                checked={theme === t.value}
+                onChange={() => onTheme(t.value)}
+              />
+              {t.label}
+            </label>
+          ))}
+        </div>
+        <p className="hint">System follows your device&apos;s light or dark setting.</p>
+      </section>
+
+      <section className="card settings-card" aria-labelledby="settings-hebrew">
+        <h2 id="settings-hebrew">Hebrew</h2>
+        <label className="check-field">
           <input
             id="show-niqqud"
             type="checkbox"
-            aria-label="Show niqqud"
             checked={showNiqqud}
             onChange={(e) => void setShowNiqqud(e.target.checked)}
           />
-          <label htmlFor="show-niqqud">Show niqqud</label>
-        </div>
+          Show niqqud
+        </label>
+        <p className="hint">Niqqud are the vowel marks under and over the letters.</p>
+        <p className="settings-sample">
+          <span className="hint">Sample:</span> <HebrewText text="שָׁלוֹם" className="sample-word" />
+        </p>
       </section>
 
-      <section aria-labelledby="settings-learners">
+      <section className="card settings-card" aria-labelledby="settings-learners">
         <h2 id="settings-learners">Learners</h2>
         <ul className="learner-list">
           {learners.map((l) => (
-            <LearnerRow key={l.id} learner={l} active={l.id === learner?.id} />
+            <LearnerRow key={l.id} learner={l} active={l.id === learner?.id} onMessage={setLearnerMessage} />
           ))}
         </ul>
-        <form onSubmit={(e) => void onAddLearner(e)} className="inline-form">
+        <form onSubmit={(e) => void onAddLearner(e)} className="inline-form" noValidate>
           <label htmlFor="new-learner">New learner name</label>
-          <input
-            id="new-learner"
-            aria-label="New learner name"
-            dir="auto"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-          />
+          <div className="name-field">
+            <input
+              ref={newNameRef}
+              id="new-learner"
+              aria-label="New learner name"
+              aria-invalid={nameError || undefined}
+              aria-describedby={nameError ? 'new-learner-error' : undefined}
+              dir="auto"
+              value={newName}
+              onChange={(e) => {
+                setNewName(e.target.value);
+                setNameError(false);
+              }}
+            />
+            {nameError && <NameError id="new-learner-error" />}
+          </div>
           <button type="submit">Add learner</button>
         </form>
+        <MessageLine message={learnerMessage} />
       </section>
 
-      <section aria-labelledby="settings-data">
+      <section className="card settings-card" aria-labelledby="settings-data">
         <h2 id="settings-data">Your data</h2>
-        <p>Export saves the active learner&apos;s words, reviews and stories as a file you can import on another device.</p>
+        <p>Export saves the active learner&apos;s words, reviews and stories as a file you can keep or move to another device.</p>
+        <p>
+          Import adds the learner, words, reviews and stories in a file to this device, or replaces the ones already here. A file holds one
+          learner.
+        </p>
         <div className="actions">
-          <button type="button" className="primary" onClick={() => void onExport()} disabled={!learner}>
+          <button type="button" className="primary" onClick={(e) => void onExport(e.currentTarget)} disabled={!learner || busy}>
             Export my words
           </button>
         </div>
@@ -217,14 +388,11 @@ export function SettingsPage() {
             type="file"
             aria-label="Import"
             accept="application/json,.json"
+            disabled={busy}
             onChange={(e) => void onImport(e)}
           />
         </div>
-        {message && (
-          <p className={message.kind === 'error' ? 'error' : 'notice'} role={message.kind === 'error' ? 'alert' : 'status'}>
-            {message.text}
-          </p>
-        )}
+        <MessageLine message={dataMessage} />
       </section>
     </section>
   );

@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { addWord, db, deleteWord, ensureDefaultLearner, getSetting, listLearners, listWords } from '../../data/db';
+import { THEME_KEY } from '../../state/theme';
 import type { ExportFile, WordInput } from '../../domain/types';
 
 // Original test words with full niqqud.
@@ -13,6 +14,8 @@ const originalCreate = URL.createObjectURL;
 const originalRevoke = URL.revokeObjectURL;
 
 beforeEach(async () => {
+  window.localStorage.removeItem(THEME_KEY);
+  document.documentElement.removeAttribute('data-theme');
   await db.delete();
   await db.open();
 });
@@ -96,6 +99,195 @@ describe('SettingsPage', () => {
     await user.click(screen.getByRole('checkbox', { name: 'Show niqqud' }));
     await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Words' }));
     await waitFor(() => expect(listedHebrew()).toEqual([SEFER]));
+  });
+
+  it('theme: System is the default, a change applies at once and survives a remount', async () => {
+    const user = await renderApp();
+    const group = screen.getByRole('radiogroup', { name: 'Theme' });
+    expect(within(group).getAllByRole('radio').map((r) => r.parentElement?.textContent)).toEqual(['System', 'Light', 'Dark']);
+    expect(within(group).getByRole('radio', { name: 'System' })).toBeChecked();
+
+    await user.click(within(group).getByRole('radio', { name: 'Dark' }));
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+    expect(window.localStorage.getItem(THEME_KEY)).toBe('dark');
+
+    cleanup();
+    await renderApp();
+    expect(screen.getByRole('radio', { name: 'Dark' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'System' })).not.toBeChecked();
+
+    await user.click(screen.getByRole('radio', { name: 'System' }));
+    expect(document.documentElement.hasAttribute('data-theme')).toBe(false);
+    expect(window.localStorage.getItem(THEME_KEY)).toBeNull();
+  });
+
+  it('Hebrew card: sample word follows the niqqud setting', async () => {
+    const user = await renderApp();
+    const card = screen.getByRole('region', { name: 'Hebrew' });
+    expect(within(card).getByText(/vowel marks/)).toBeInTheDocument();
+    const sample = card.querySelector('[lang="he"]') as HTMLElement;
+    expect(sample).toHaveAttribute('dir', 'rtl');
+    expect(sample.textContent).toBe(SHALOM);
+    await user.click(within(card).getByRole('checkbox', { name: 'Show niqqud' }));
+    expect(sample.textContent).toBe('שלום');
+  });
+
+  it('shows four groups with the learner and data messages inside their own group', async () => {
+    const user = await renderApp();
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Appearance',
+      'Hebrew',
+      'Learners',
+      'Your data',
+    ]);
+    const learners = screen.getByRole('region', { name: 'Learners' });
+    const data = screen.getByRole('region', { name: 'Your data' });
+    expect(
+      within(data).getByText(
+        'Import adds the learner, words, reviews and stories in a file to this device, or replaces the ones already here. A file holds one learner.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(data).getByRole('button', { name: 'Export my words' })).toHaveClass('primary');
+    expect(within(data).getByText(/holds one learner/)).toBeInTheDocument();
+
+    await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Dana');
+    await user.click(screen.getByRole('button', { name: 'Add learner' }));
+    expect(await within(learners).findByRole('status')).toHaveTextContent('Added learner Dana.');
+    expect(within(data).queryByRole('status')).toBeNull();
+
+    await user.upload(screen.getByLabelText('Import', { selector: 'input' }), jsonFile('nope'));
+    const alert = await within(data).findByRole('alert');
+    expect(alert).toHaveTextContent('Not a Shoresh export file');
+    expect(alert).toHaveClass('error');
+    expect(within(learners).queryByRole('alert')).toBeNull();
+  });
+
+  it('empty names show "Enter a name." under the field and focus it', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Add learner' }));
+    const add = screen.getByRole('textbox', { name: 'New learner name' });
+    expect(screen.getByText('Enter a name.')).toBeInTheDocument();
+    expect(add).toHaveFocus();
+    expect(add).toHaveAccessibleDescription('Enter a name.');
+    // Directly under the box, before the button.
+    expect(add.nextElementSibling).toHaveTextContent('Enter a name.');
+    await user.type(add, 'x');
+    expect(screen.queryByText('Enter a name.')).toBeNull();
+    expect(await listLearners()).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: 'Rename Me' }));
+    const name = screen.getByRole('textbox', { name: 'New name for Me' });
+    await user.clear(name);
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
+    expect(screen.getByText('Enter a name.')).toBeInTheDocument();
+    expect(name).toHaveFocus();
+    expect(name).toHaveAccessibleDescription('Enter a name.');
+    expect(name.nextElementSibling).toHaveTextContent('Enter a name.');
+    expect((await listLearners())[0]?.name).toBe('Me');
+  });
+
+  it('focus: rename opens in the name box and returns to Rename after save or Cancel', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Rename Me' }));
+    expect(screen.getByRole('textbox', { name: 'New name for Me' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByRole('button', { name: 'Rename Me' })).toHaveFocus();
+
+    await user.click(screen.getByRole('button', { name: 'Rename Me' }));
+    const name = screen.getByRole('textbox', { name: 'New name for Me' });
+    await user.clear(name);
+    await user.type(name, 'Avi{Enter}');
+    expect(await screen.findByRole('button', { name: 'Rename Avi' })).toHaveFocus();
+  });
+
+  it('disables export and import while exporting or importing, then gives focus back', async () => {
+    const me = await ensureDefaultLearner();
+    await addWord(me.id, input(SEFER, 'book'));
+    stubDownload();
+    const user = await renderApp();
+    const exportButton = screen.getByRole('button', { name: 'Export my words' });
+    const importInput = screen.getByLabelText('Import', { selector: 'input' });
+    exportButton.focus();
+    fireEvent.click(exportButton);
+    expect(exportButton).toBeDisabled();
+    expect(importInput).toBeDisabled();
+    // Browsers take focus off a disabled control; jsdom does not, so do it here.
+    exportButton.blur();
+    expect(document.body).toHaveFocus();
+    expect(await screen.findByRole('status')).toHaveTextContent('Exported 1 words.');
+    await waitFor(() => expect(exportButton).toBeEnabled());
+    expect(importInput).toBeEnabled();
+    expect(exportButton).toHaveFocus();
+
+    // Reading the file waits until the test releases it.
+    let release: (text: string) => void = () => {};
+    const file = new File(['x'], 'shoresh.json', { type: 'application/json' });
+    Object.defineProperty(file, 'text', { value: () => new Promise<string>((resolve) => (release = resolve)) });
+    await user.upload(importInput, file);
+    expect(exportButton).toBeDisabled();
+    expect(importInput).toBeDisabled();
+    release('nope');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not a Shoresh export file');
+    await waitFor(() => expect(importInput).toBeEnabled());
+    expect(exportButton).toBeEnabled();
+  });
+
+  it('scrolls each new message and name error into view', async () => {
+    const scrolled: string[] = [];
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element, options: unknown) {
+      scrolled.push(`${this.textContent} ${JSON.stringify(options)}`);
+    };
+    try {
+      stubDownload();
+      const user = await renderApp();
+      await user.click(screen.getByRole('button', { name: 'Export my words' }));
+      await waitFor(() => expect(scrolled).toEqual(['Exported 0 words. {"block":"nearest"}']));
+      await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Dana{Enter}');
+      await waitFor(() => expect(scrolled).toHaveLength(2));
+      expect(scrolled[1]).toBe('Added learner Dana. {"block":"nearest"}');
+      await user.click(screen.getByRole('button', { name: 'Add learner' }));
+      await waitFor(() => expect(scrolled).toHaveLength(3));
+      expect(scrolled[2]).toBe('Enter a name. {"block":"nearest"}');
+    } finally {
+      proto.scrollIntoView = before;
+    }
+  });
+
+  it('shows "Renamed to <name>." in Learners and clears it when the next learner action starts', async () => {
+    const user = await renderApp();
+    const learners = screen.getByRole('region', { name: 'Learners' });
+    await user.click(screen.getByRole('button', { name: 'Rename Me' }));
+    const name = screen.getByRole('textbox', { name: 'New name for Me' });
+    await user.clear(name);
+    await user.type(name, 'Avi{Enter}');
+    const status = await within(learners).findByRole('status');
+    expect(status).toHaveTextContent('Renamed to Avi.');
+    expect(within(status).getByText('Avi', { selector: 'bdi' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Rename Avi' }));
+    expect(within(learners).queryByRole('status')).toBeNull();
+    await user.clear(screen.getByRole('textbox', { name: 'New name for Avi' }));
+    await user.type(screen.getByRole('textbox', { name: 'New name for Avi' }), 'Ben{Enter}');
+    expect(await within(learners).findByRole('status')).toHaveTextContent('Renamed to Ben.');
+
+    await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Dana{Enter}');
+    expect(await within(learners).findByText(/Added learner/)).toBeInTheDocument();
+    expect(within(learners).queryByText(/Renamed to/)).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Rename Ben' }));
+    expect(within(learners).queryByRole('status')).toBeNull();
+  });
+
+  it('adds a learner once when the form is submitted twice', async () => {
+    const user = await renderApp();
+    const box = screen.getByRole('textbox', { name: 'New learner name' });
+    await user.type(box, 'Dana');
+    fireEvent.submit(box.closest('form') as HTMLFormElement);
+    fireEvent.submit(box.closest('form') as HTMLFormElement);
+    await screen.findByText(/Added learner/);
+    expect((await listLearners()).map((l) => l.name).sort()).toEqual(['Dana', 'Me']);
   });
 
   it('lists learners, renames one and adds another', async () => {
