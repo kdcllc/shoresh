@@ -210,10 +210,11 @@ export async function applyRemote(changes: SyncChange[]): Promise<number> {
 /**
  * Housekeeping after a complete pull, without outbox rows: deletes reviews whose word is
  * gone and words, reviews and stories whose learner is gone, and gives a word that lacks
- * a review state a new one (a real review that arrives later replaces it).
+ * a review state a new one (a real review that arrives later replaces it). Returns how many
+ * blank reviews it created; they are not put in the outbox.
  */
-export async function removeOrphans(): Promise<void> {
-  await db.transaction('rw', [db.learners, db.words, db.reviews, db.stories, db.outbox, db.settings], async () => {
+export async function removeOrphans(): Promise<number> {
+  return db.transaction('rw', [db.learners, db.words, db.reviews, db.stories, db.outbox, db.settings], async () => {
     const learnerIds = new Set((await db.learners.toCollection().primaryKeys()) as string[]);
     const words: Word[] = await db.words.toArray();
     const goneWords = words.filter((w) => !learnerIds.has(w.learnerId));
@@ -241,6 +242,7 @@ export async function removeOrphans(): Promise<void> {
       }
     }
     await db.reviews.bulkPut(blanks);
+    return blanks.length;
   });
 }
 

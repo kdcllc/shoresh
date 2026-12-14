@@ -232,7 +232,7 @@ describe('removeOrphans', () => {
     const me = await addLearner('Me');
     await addWord(me.id, input(MELEKH, 'king'));
     await saveStory(story(me.id, 's1'));
-    await removeOrphans();
+    expect(await removeOrphans()).toBe(0);
     expect(await db.words.count()).toBe(1);
     expect(await db.reviews.count()).toBe(2);
     expect(await db.stories.count()).toBe(1);
@@ -254,14 +254,14 @@ describe('removeOrphans', () => {
       updatedAt: iso(0),
     };
     await applyRemote([{ table: 'words', id: 'w1', changedAt: iso(10), row: word }]);
-    await removeOrphans();
+    expect(await removeOrphans()).toBe(2);
     expect((await db.reviews.toArray()).map((r) => r.id).sort()).toEqual(['w1:en-he', 'w1:he-en']);
     expect(await db.outbox.count()).toBe(0);
 
     // The real review arrives in the next pull and replaces the blank one.
     const real = { ...newReviewState(me.id, 'w1', 'he-en', START), repetitions: 7, intervalDays: 30 };
     await applyRemote([{ table: 'reviews', id: 'w1:he-en', changedAt: iso(20), row: real }]);
-    await removeOrphans();
+    expect(await removeOrphans()).toBe(0);
     expect(await db.reviews.get('w1:he-en')).toEqual(real);
     expect(await db.outbox.count()).toBe(0);
   });

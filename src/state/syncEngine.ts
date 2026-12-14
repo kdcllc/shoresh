@@ -28,6 +28,7 @@ const LOCK_NAME = 'shoresh-sync';
 const ENVELOPE_BYTES = '{"changes":[]}'.length;
 const CALL_TIMEOUT_MS = 60_000;
 const DROPPED_KEY = 'droppedLearners';
+const REVIEWS_KEY = 'reviewsToFetch'; // set with the blank reviews, cleared when the extra pull has finished
 const DROPPED_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** The run ended because the account or the engine changed: nothing more is sent. */
@@ -191,6 +192,7 @@ export function createSyncEngine(options: { api: ApiClient; onApplied: () => voi
     since: number,
     guard: () => Promise<void>,
     tally: Tally,
+    select?: (changes: SyncChange[]) => Promise<SyncChange[]>,
   ): Promise<{ seq: number; learnerIds: Set<string> }> {
     let next: string | undefined;
     const learnerIds = new Set<string>();
@@ -199,8 +201,9 @@ export function createSyncEngine(options: { api: ApiClient; onApplied: () => voi
       const after = next;
       const page = await withTimeout(() => api.pull(accountId, since, after));
       await guard();
-      if ((await applyRemote(page.changes)) > 0) tally.changed = true;
-      for (const change of page.changes) {
+      const wanted = select === undefined ? page.changes : await select(page.changes);
+      if ((await applyRemote(wanted)) > 0) tally.changed = true;
+      for (const change of wanted) {
         if (change.table === 'learners' && change.row !== null) learnerIds.add(change.id);
       }
       if (page.next === undefined) return { seq: page.seq, learnerIds };
@@ -271,10 +274,32 @@ export function createSyncEngine(options: { api: ApiClient; onApplied: () => voi
       const restored = await restoreDropped();
       if ((await db.outbox.count()) > 0) return restored;
       const before = await rowsPresent();
-      await removeOrphans();
+      const blanks = await removeOrphans();
+      // Remembered with the blanks: a run cut off before the pull below still leaves the need.
+      if (blanks > 0) await db.settings.put({ key: REVIEWS_KEY, value: true });
       return restored || before !== (await rowsPresent());
     });
     if (changed) tally.changed = true;
+  }
+
+  /** Keeps only reviews that are not deletions and whose word is on this device. */
+  async function liveReviews(changes: SyncChange[]): Promise<SyncChange[]> {
+    const reviews = changes.filter((c) => c.table === 'reviews' && typeof c.row === 'object' && c.row !== null);
+    const wordIds = reviews.map((c) => String((c.row as { wordId?: unknown }).wordId));
+    const words = await db.words.bulkGet(wordIds);
+    return reviews.filter((_, i) => words[i] !== undefined);
+  }
+
+  /**
+   * When blank reviews were created, one complete pull from 0 that applies only real reviews of
+   * words on the device, so a review the server still holds replaces the blank. It ignores every
+   * other row and never moves the saved position. Done once: the need is cleared when it finishes.
+   */
+  async function fetchBlankReviews(accountId: string, guard: () => Promise<void>, tally: Tally): Promise<void> {
+    if ((await db.settings.get(REVIEWS_KEY)) === undefined) return;
+    await pullAll(accountId, 0, guard, tally, liveReviews);
+    await guard();
+    await db.settings.delete(REVIEWS_KEY);
   }
 
   /** Drops empty local learners and renames name clashes; returns whether any row changed. */
@@ -334,6 +359,7 @@ export function createSyncEngine(options: { api: ApiClient; onApplied: () => voi
     await guard();
     if (!(await savePullPosition(accountId, pulled.seq))) throw new Stopped();
     await cleanUp(tally);
+    await fetchBlankReviews(accountId, guard, tally);
   }
 
   // --- running ---

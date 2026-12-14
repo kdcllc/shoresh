@@ -107,6 +107,10 @@ function wordRow(id: string, learnerId: string, english: string, updatedAt = OLD
   return { id, learnerId, hebrew: MELEKH, searchKey: 'מלכ', english, partOfSpeech: 'noun', tags: [], createdAt: OLD, updatedAt };
 }
 
+function reviewRow(wordId: string, learnerId: string, direction: 'he-en' | 'en-he', repetitions: number): ReviewState {
+  return { id: `${wordId}:${direction}`, learnerId, wordId, direction, ease: 2.5, intervalDays: repetitions * 10, repetitions, lapses: 0, dueAt: NEW };
+}
+
 function change(table: SyncTable, row: { id: string }, changedAt = OLD): SyncChange {
   return { table, id: row.id, changedAt, row };
 }
@@ -751,6 +755,8 @@ describe('a normal run', () => {
     server.pageSize = 2;
     server.emptyFirstPage = true;
     server.seed(...[1, 2, 3].map((n) => change('words', wordRow(`rw${n}`, 'L', `e${n}`, NEW), NEW)));
+    // The words have reviews on the server, so no blank review is made and no extra pull is needed.
+    server.seed(...[1, 2, 3].flatMap((n) => (['he-en', 'en-he'] as const).map((d) => change('reviews', reviewRow(`rw${n}`, 'L', d, 0), NEW))));
     await saveLink({ accountId: A.accountId, email: A.email, since: 10 });
     const applied = vi.fn();
     await makeEngine(server, applied).syncNow();
@@ -761,6 +767,115 @@ describe('a normal run', () => {
     expect(await db.words.get('orphan')).toBeUndefined();
     expect(await loadPullPosition()).toBe(server.seq);
     expect(applied).toHaveBeenCalledTimes(1);
+  });
+
+  describe('reviews that a device removed too early', () => {
+    const GRADED = '2026-12-05T00:00:00.000Z';
+    const EDITED = '2026-12-06T00:00:00.000Z';
+
+    function realChanges(wordId: string, repetitions: number): SyncChange[] {
+      return (['he-en', 'en-he'] as const).map((d) => change('reviews', reviewRow(wordId, 'L', d, repetitions), GRADED));
+    }
+
+    /** The server holds the learner, a deleted word's real reviews; this device has learner L and no word. */
+    async function deviceWithoutWord(server: FakeServer, reviews: SyncChange[]): Promise<SyncEngine> {
+      await linked();
+      await db.learners.put(learnerRow('L', 'Me'));
+      server.seed(change('learners', learnerRow('L', 'Me')), { table: 'words', id: 'w', changedAt: OLD, row: null }, ...reviews);
+      await saveLink({ accountId: A.accountId, email: A.email, since: 0 });
+      return makeEngine(server);
+    }
+
+    const fullPulls = (server: FakeServer): number => server.pullCalls.filter((c) => c.since === 0 && c.next === undefined).length;
+
+    it("brings back the review progress when a later edit brings the word back, and keeps one extra pull", async () => {
+      const server = new FakeServer();
+      const engine = await deviceWithoutWord(server, realChanges('w', 4));
+      await engine.syncNow(); // the reviews arrive while the word is deleted: removed as orphans
+      expect(await db.reviews.count()).toBe(0);
+      const pullsBefore = fullPulls(server);
+
+      server.seed(change('words', wordRow('w', 'L', 'edited', EDITED), EDITED)); // the other device edits the word
+      const applied = vi.fn();
+      const second = makeEngine(server, applied);
+      await second.syncNow();
+      await drain();
+      expect((await db.reviews.toArray()).map((r) => [r.id, r.repetitions]).sort()).toEqual([['w:en-he', 4], ['w:he-en', 4]]);
+      expect(await db.outbox.count()).toBe(0);
+      expect(applied).toHaveBeenCalledTimes(1);
+      expect(fullPulls(server)).toBe(pullsBefore + 1);
+
+      await second.syncNow();
+      expect(fullPulls(server)).toBe(pullsBefore + 1);
+      expect((await db.reviews.get('w:he-en'))?.repetitions).toBe(4);
+    });
+
+    it('keeps the blank reviews when the deletion is later than the grade', async () => {
+      const server = new FakeServer();
+      const engine = await deviceWithoutWord(server, (['he-en', 'en-he'] as const).map((d) => ({ table: 'reviews' as const, id: `w:${d}`, changedAt: EDITED, row: null })));
+      await engine.syncNow();
+      server.seed(change('words', wordRow('w', 'L', 'edited', '2026-12-07T00:00:00.000Z'), '2026-12-07T00:00:00.000Z'));
+      await engine.syncNow();
+      await drain();
+      expect((await db.reviews.toArray()).map((r) => [r.id, r.repetitions]).sort()).toEqual([['w:en-he', 0], ['w:he-en', 0]]);
+      expect(await db.outbox.count()).toBe(0);
+    });
+
+    it('does the extra pull on a later run when a run is cut off before it finishes', async () => {
+      const server = new FakeServer();
+      const engine = await deviceWithoutWord(server, realChanges('w', 4));
+      await engine.syncNow();
+      server.seed(change('words', wordRow('w', 'L', 'edited', EDITED), EDITED));
+      const before = server.pullCalls.length;
+      server.failPull = (call) => (call === before + 2 ? new ApiError(500, 'server-error') : undefined); // the extra pull
+      await engine.syncNow();
+      await drain();
+      expect(await db.settings.get('reviewsToFetch')).toBeDefined();
+      expect((await db.reviews.get('w:he-en'))?.repetitions).toBe(0);
+
+      await engine.syncNow();
+      await drain();
+      expect((await db.reviews.get('w:he-en'))?.repetitions).toBe(4);
+      expect(await db.settings.get('reviewsToFetch')).toBeUndefined();
+    });
+
+    it.each([
+      ['no review on the server', (): SyncChange[] => []],
+      ['the reviews held as deletions', (): SyncChange[] => (['he-en', 'en-he'] as const).map((d) => ({ table: 'reviews' as const, id: `w:${d}`, changedAt: EDITED, row: null }))],
+    ])('makes at most one complete pull over four runs when the server has %s', async (_what, reviews) => {
+      const server = new FakeServer();
+      const engine = await deviceWithoutWord(server, reviews());
+      await engine.syncNow();
+      server.seed(change('words', wordRow('w', 'L', 'edited', '2026-12-07T00:00:00.000Z'), '2026-12-07T00:00:00.000Z'));
+      await saveLink({ accountId: A.accountId, email: A.email, since: Math.max(await loadPullPosition(), 1) }); // ordinary pulls never start at 0
+      const before = fullPulls(server);
+      for (let run = 0; run < 4; run += 1) await engine.syncNow();
+      await drain();
+      expect(fullPulls(server) - before).toBe(1);
+      expect((await db.reviews.toArray()).map((r) => [r.id, r.repetitions]).sort()).toEqual([['w:en-he', 0], ['w:he-en', 0]]);
+    });
+
+    it('never overwrites a local word edit that the server rejected, and does not move the position', async () => {
+      await linked();
+      const server = new FakeServer();
+      server.seed(change('learners', learnerRow('L', 'Me')), change('words', wordRow('x', 'L', 'old')));
+      server.seed(...realChanges('x', 1));
+      server.seed(change('words', wordRow('y', 'L', 'new', NEW), NEW)); // arrives without reviews: blanks are made
+      await db.learners.put(learnerRow('L', 'Me'));
+      await db.words.put(wordRow('x', 'L', 'old'));
+      await db.reviews.bulkPut(realChanges('x', 1).map((c) => c.row as ReviewState));
+      await saveLink({ accountId: A.accountId, email: A.email, since: server.seq - 1 });
+      server.rejectIds.add('x');
+      await updateWord('x', { english: 'edited here' });
+      const engine = makeEngine(server);
+      await engine.syncNow();
+      await drain();
+      expect(engine.status().rejected).toBe(1);
+      expect(fullPulls(server)).toBe(1);
+      expect((await db.words.get('x'))?.english).toBe('edited here');
+      expect(await db.words.get('y')).toBeDefined();
+      expect(await loadPullPosition()).toBe(server.seq);
+    });
   });
 
   it('does not save the position when a page fails', async () => {
