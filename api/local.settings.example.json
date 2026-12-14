@@ -1,0 +1,11 @@
+{
+  "IsEncrypted": false,
+  "Values": {
+    "FUNCTIONS_WORKER_RUNTIME": "node",
+    "AzureWebJobsStorage": "UseDevelopmentStorage=true",
+    "TABLES_CONNECTION_STRING": "UseDevelopmentStorage=true",
+    "ACS_CONNECTION_STRING": "local-console",
+    "ACS_SENDER_ADDRESS": "noreply@localhost",
+    "APP_BASE_URL": "http://localhost:5173"
+  }
+}

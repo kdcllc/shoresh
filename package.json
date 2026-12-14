@@ -1,7 +1,7 @@
 {
   "name": "shoresh",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Hebrew learning PWA: vocabulary review, word roots (shoresh) and stories from the words you know.",
   "engines": {
@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "pealim": "node scripts/pealim-words.ts",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "build:api": "node api/build.mjs",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run build:api"
   },
   "dependencies": {
     "@fontsource/noto-sans-hebrew": "^5.3.1",
@@ -26,6 +27,9 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@azure/communication-email": "^1.1.0",
+    "@azure/data-tables": "^13.3.2",
+    "@azure/functions": "^4.17.1",
     "@eslint/js": "^10.0.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -34,6 +38,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",

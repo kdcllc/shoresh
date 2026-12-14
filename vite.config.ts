@@ -8,6 +8,9 @@ export default defineConfig({
     // Fonts are always files: the Content-Security-Policy has font-src 'self' and no data:.
     assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf|eot)$/i.test(file) ? false : undefined),
   },
+  server: {
+    proxy: { '/api': 'http://localhost:7071' },
+  },
   plugins: [
     react(),
     VitePWA({
@@ -43,6 +46,6 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
-    include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}', 'api/src/**/*.test.ts'],
   },
 });
