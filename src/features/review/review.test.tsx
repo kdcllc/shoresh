@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -441,5 +441,140 @@ describe('ReviewPage', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     spy.mockRestore();
+  });
+
+  describe('recount (the app came back, a minute passed, or Review was pressed again)', () => {
+    /** The page becomes visible again: useRecount counts once more. */
+    function comeBack() {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+    }
+
+    /** Grades both cards of oneWordTwoCards, ending on the "All caught up" summary. */
+    async function finishSession(user: ReturnType<typeof userEvent.setup>) {
+      await screen.findByText('1 of 2');
+      await user.keyboard(' ');
+      await user.keyboard('3');
+      await screen.findByText('2 of 2');
+      await user.keyboard(' ');
+      await user.keyboard('3');
+      await screen.findByText('All caught up. Nothing is due right now.');
+    }
+
+    it('the summary shows the cards that came due and Review more, and focus moves to the heading', async () => {
+      const word = await oneWordTwoCards();
+      const user = await renderReview();
+      await finishSession(user);
+
+      const back = screen.getByRole('link', { name: 'Back to your words' });
+      back.focus();
+      await setDue(word.id, 'he-en', new Date(Date.now() - 1000).toISOString());
+      comeBack();
+
+      expect(await screen.findByText('1 more card due')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Review more' })).toBeInTheDocument();
+      expect(screen.queryByText('All caught up. Nothing is due right now.')).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Session done' })).toHaveFocus();
+    });
+
+    it('the summary keeps focus where it is when it is not on the part that changed', async () => {
+      const word = await oneWordTwoCards();
+      const user = await renderReview();
+      await finishSession(user);
+
+      const nav = within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Review' });
+      nav.focus();
+      await setDue(word.id, 'he-en', new Date(Date.now() - 1000).toISOString());
+      comeBack();
+      expect(await screen.findByText('1 more card due')).toBeInTheDocument();
+      expect(nav).toHaveFocus();
+    });
+
+    it('the empty state starts a session when cards have come due, and Show answer gets the focus', async () => {
+      const me = await ensureDefaultLearner();
+      const word = await addWord(me.id, input(SEFER, 'book'));
+      const later = new Date(Date.now() + DAY_MS).toISOString();
+      await setDue(word.id, 'he-en', later);
+      await setDue(word.id, 'en-he', later);
+      await renderReview();
+      expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+
+      screen.getByRole('link', { name: 'Back to your words' }).focus();
+      await setDue(word.id, 'he-en', new Date(Date.now() - 1000).toISOString());
+      comeBack();
+
+      expect(await screen.findByText('1 of 1')).toBeInTheDocument();
+      expect(screen.queryByText(EMPTY)).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Show answer' })).toHaveFocus();
+    });
+
+    it('pressing Review in the navigation updates the summary and the empty state at once', async () => {
+      const word = await oneWordTwoCards();
+      const user = await renderReview();
+      await finishSession(user);
+      const review = () => within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Review' });
+
+      await setDue(word.id, 'he-en', new Date(Date.now() - 1000).toISOString());
+      await user.click(review());
+      expect(await screen.findByText('1 more card due')).toBeInTheDocument();
+      expect(review()).toHaveFocus();
+
+      // Nothing is due again: grade the card and leave the summary, then press Review on the empty state.
+      await user.click(screen.getByRole('button', { name: 'Review more' }));
+      await user.keyboard(' ');
+      await user.keyboard('3');
+      await screen.findByText('All caught up. Nothing is due right now.');
+      await user.click(screen.getByRole('link', { name: 'Back to your words' }));
+      await user.click(review());
+      expect(await screen.findByText(EMPTY)).toBeInTheDocument();
+      await setDue(word.id, 'en-he', new Date(Date.now() - 1000).toISOString());
+      await user.click(review());
+      expect(await screen.findByText('1 of 1')).toBeInTheDocument();
+      expect(review()).toHaveFocus();
+    });
+
+    it('a session with cards left is not changed, restarted or reordered by a recount or by pressing Review', async () => {
+      const word = await oneWordTwoCards();
+      const user = await renderReview();
+      await screen.findByText('1 of 2');
+      await user.keyboard(' ');
+      expect(screen.getByTestId('review-answer')).toBeInTheDocument();
+
+      // Two more words come due while the learner is in the middle of a card.
+      const me = await ensureDefaultLearner();
+      await addWord(me.id, input(SEFER, 'book'));
+      await setDue(word.id, 'he-en', new Date(Date.now() - 5000).toISOString());
+      comeBack();
+      await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Review' }));
+      await new Promise((r) => setTimeout(r, 50));
+
+      expect(screen.getByText('1 of 2')).toBeInTheDocument();
+      expect(screen.getByTestId('review-answer')).toBeInTheDocument();
+      expect(within(screen.getByTestId('review-answer')).getByText('to write')).toBeInTheDocument();
+    });
+  });
+
+  it('after a failed save the grade buttons are scrolled clear of the bottom bar', async () => {
+    await oneWordTwoCards();
+    const user = await renderReview();
+    await screen.findByText('1 of 2');
+    await user.click(screen.getByRole('button', { name: 'Show answer' }));
+    const scrolled: string[] = [];
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element, options: unknown) {
+      scrolled.push(`${this.getAttribute('aria-label')} ${JSON.stringify(options)}`);
+    };
+    const spy = vi.spyOn(db.reviews, 'put').mockRejectedValueOnce(new Error('disk full'));
+    try {
+      await user.click(screen.getByRole('button', { name: 'Good' }));
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(scrolled).toEqual(['Grade {"block":"nearest"}']);
+    } finally {
+      proto.scrollIntoView = before;
+      spy.mockRestore();
+    }
   });
 });

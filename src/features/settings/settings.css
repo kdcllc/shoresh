@@ -116,3 +116,7 @@
 .settings-card [role='alert'] {
   margin-block-start: var(--space-3);
 }
+
+.settings-card .switch-to {
+  margin-inline-start: var(--space-2);
+}

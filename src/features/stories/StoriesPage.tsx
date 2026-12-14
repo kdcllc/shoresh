@@ -175,8 +175,10 @@ function WordPicker({ words, selectedIds, selectedCount, filter, onFilter, onTog
                     checked={selectedIds.has(w.id)}
                     onChange={(e) => onToggle(w.id, e.target.checked)}
                   />
-                  <HebrewText text={w.hebrew} className="story-word-hebrew" />
-                  <span className="story-word-english">{w.english}</span>
+                  <span className="story-word-text">
+                    <HebrewText text={w.hebrew} className="story-word-hebrew" />{' '}
+                    <span className="story-word-english">{w.english}</span>
+                  </span>
                 </label>
               </li>
             ))}
@@ -211,6 +213,20 @@ export function StoriesPage({ seedFn = randomSeed }: StoriesPageProps = {}) {
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<Story | null>(null);
   const [deleteError, setDeleteError] = useState<{ id: string; text: string } | null>(null);
+
+  // Messages and open items belong to the learner they were made for.
+  const [shownLearner, setShownLearner] = useState(learnerId);
+  if (shownLearner !== learnerId) {
+    setShownLearner(learnerId);
+    setPasteMessage(null);
+    setBuildMessage(null);
+    setSaveError(null);
+    setSavedDraftId(null);
+    setDeleteError(null);
+    setCopy({ status: 'idle' });
+    setOpenId(null);
+    setConfirming(null);
+  }
 
   const pasteId = useId();
   const promptId = useId();

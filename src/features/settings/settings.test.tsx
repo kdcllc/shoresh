@@ -2,7 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import { addWord, db, deleteWord, ensureDefaultLearner, getSetting, listLearners, listWords } from '../../data/db';
+import { addLearner, addWord, db, deleteWord, ensureDefaultLearner, getSetting, listLearners, listWords } from '../../data/db';
+import { exportLearner } from '../../data/exportImport';
 import { THEME_KEY } from '../../state/theme';
 import type { ExportFile, WordInput } from '../../domain/types';
 
@@ -363,5 +364,166 @@ describe('SettingsPage', () => {
 
     await user.upload(importInput, jsonFile(JSON.stringify({ app: 'shoresh', version: 2 })));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Unsupported export version'));
+  });
+
+  describe('importing a learner who is not the active one', () => {
+    async function fileOf(learnerId: string): Promise<File> {
+      return jsonFile(JSON.stringify(await exportLearner(learnerId)));
+    }
+
+    it('names them, offers Switch to <name>, and changes nothing until it is pressed', async () => {
+      const me = await ensureDefaultLearner();
+      await new Promise((r) => setTimeout(r, 5));
+      const dana = await addLearner('Dana');
+      await addWord(dana.id, input(SEFER, 'book'));
+      const file = await fileOf(dana.id);
+      const user = await renderApp();
+      const data = screen.getByRole('region', { name: 'Your data' });
+
+      await user.upload(screen.getByLabelText('Import', { selector: 'input' }), file);
+      const status = await within(data).findByRole('status');
+      expect(status).toHaveTextContent('Imported Dana: 1 words, 2 reviews, 0 stories.');
+      const button = within(status).getByRole('button', { name: 'Switch to Dana' });
+      expect(within(button).getByText('Dana', { selector: 'bdi' })).toBeInTheDocument();
+      // The active learner did not change by itself.
+      expect(banner().getByText('Me', { selector: 'bdi' })).toBeInTheDocument();
+      expect(me.id).not.toBe(dana.id);
+
+      await user.click(button);
+      expect(await banner().findByText('Dana', { selector: 'bdi' })).toBeInTheDocument();
+      expect(within(data).queryByRole('button', { name: /Switch to/ })).toBeNull();
+      expect(data.contains(document.activeElement)).toBe(true);
+      expect(document.activeElement).not.toBe(document.body);
+      expect(within(data).getByRole('status')).toHaveTextContent('Switched to Dana.');
+    });
+
+    it('the message is scrolled into view again once the new learner\'s row has pushed it down', async () => {
+      const me = await ensureDefaultLearner();
+      const learner = { id: 'dana', name: 'Dana', createdAt: new Date().toISOString() };
+      const file = jsonFile(JSON.stringify({ ...(await exportLearner(me.id)), learner, words: [], reviews: [], stories: [] }));
+      const user = await renderApp();
+      const scrolled: string[] = [];
+      const proto = Element.prototype as { scrollIntoView?: unknown };
+      const before = proto.scrollIntoView;
+      proto.scrollIntoView = function (this: Element) {
+        scrolled.push(this.textContent ?? '');
+      };
+      // The learner list refills only when released: the message is on screen before the new row.
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const original = db.learners.toArray.bind(db.learners);
+      const spy = vi.spyOn(db.learners, 'toArray').mockImplementationOnce((async () => {
+        await gate;
+        return original();
+      }) as unknown as typeof original);
+      try {
+        await user.upload(screen.getByLabelText('Import', { selector: 'input' }), file);
+        expect(await screen.findByRole('button', { name: 'Switch to Dana' })).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Rename Dana' })).toBeNull();
+        scrolled.length = 0;
+        release();
+        expect(await screen.findByRole('button', { name: 'Rename Dana' })).toBeInTheDocument();
+        await waitFor(() => expect(scrolled.some((t) => t.includes('Imported Dana'))).toBe(true));
+      } finally {
+        spy.mockRestore();
+        proto.scrollIntoView = before;
+      }
+    });
+
+    it('the active learner\'s own file has no Switch button', async () => {
+      const me = await ensureDefaultLearner();
+      await addWord(me.id, input(SEFER, 'book'));
+      const file = await fileOf(me.id);
+      const user = await renderApp();
+      await user.upload(screen.getByLabelText('Import', { selector: 'input' }), file);
+      expect(await screen.findByText(/Imported/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /Switch to/ })).toBeNull();
+    });
+  });
+
+  describe('learner messages', () => {
+    /** Adds Dana while the rename form of "Me" is open, so an old message is on screen next to it. */
+    async function openRenameWithOldMessage() {
+      const user = await renderApp();
+      const learners = screen.getByRole('region', { name: 'Learners' });
+      await user.click(screen.getByRole('button', { name: 'Rename Me' }));
+      await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Dana{Enter}');
+      expect(await within(learners).findByRole('status')).toHaveTextContent('Added learner Dana.');
+      return { user, learners };
+    }
+
+    it('Cancel clears an old learner message', async () => {
+      const { user, learners } = await openRenameWithOldMessage();
+      await user.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(within(learners).queryByRole('status')).toBeNull();
+    });
+
+    it('Save clears an old learner message, also when the name is empty and nothing new is announced', async () => {
+      const { user, learners } = await openRenameWithOldMessage();
+      await user.clear(screen.getByRole('textbox', { name: 'New name for Me' }));
+      await user.click(screen.getByRole('button', { name: 'Save name' }));
+      expect(screen.getByText('Enter a name.')).toBeInTheDocument();
+      expect(within(learners).queryByRole('status')).toBeNull();
+    });
+
+    it('Add clears an old learner message, for an empty name and while the new learner is being saved', async () => {
+      const user = await renderApp();
+      const learners = screen.getByRole('region', { name: 'Learners' });
+      await user.click(screen.getByRole('button', { name: 'Rename Me' }));
+      await user.type(screen.getByRole('textbox', { name: 'New name for Me' }), 'x{Enter}');
+      expect(await within(learners).findByRole('status')).toHaveTextContent('Renamed to Mex.');
+
+      await user.click(screen.getByRole('button', { name: 'Add learner' }));
+      expect(screen.getByText('Enter a name.')).toBeInTheDocument();
+      expect(within(learners).queryByRole('status')).toBeNull();
+
+      // A new old message, then an add that takes a moment.
+      await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Dana{Enter}');
+      expect(await within(learners).findByRole('status')).toHaveTextContent('Added learner Dana.');
+      let release: () => void = () => undefined;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const original = db.learners.add.bind(db.learners);
+      vi.spyOn(db.learners, 'add').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
+        await gate;
+        return original(...args);
+      }) as typeof original);
+      await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Eli{Enter}');
+      expect(within(learners).queryByRole('status')).toBeNull();
+      release();
+      expect(await within(learners).findByRole('status')).toHaveTextContent('Added learner Eli.');
+    });
+  });
+
+  it('renaming one of eight learners keeps the page on its row: the message is not scrolled to', async () => {
+    await ensureDefaultLearner();
+    for (let i = 0; i < 7; i++) {
+      await new Promise((r) => setTimeout(r, 2));
+      await addLearner(`Learner ${i + 2}`);
+    }
+    const scrolled: string[] = [];
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element) {
+      scrolled.push(this.textContent ?? '');
+    };
+    try {
+      const user = await renderApp();
+      const learners = screen.getByRole('region', { name: 'Learners' });
+      await user.click(screen.getByRole('button', { name: 'Rename Me' }));
+      const name = screen.getByRole('textbox', { name: 'New name for Me' });
+      await user.clear(name);
+      await user.type(name, 'Avi{Enter}');
+      const status = await within(learners).findByRole('status');
+      expect(status).toHaveTextContent('Renamed to Avi.');
+      // The renamed row's button has the focus; the message, far below, does not pull the page down.
+      expect(await screen.findByRole('button', { name: 'Rename Avi' })).toHaveFocus();
+      expect(scrolled.some((t) => t.includes('Renamed to'))).toBe(false);
+    } finally {
+      proto.scrollIntoView = before;
+    }
   });
 });

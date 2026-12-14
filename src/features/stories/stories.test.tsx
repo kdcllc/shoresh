@@ -2,11 +2,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addWord, db, ensureDefaultLearner, listStories, listWords, saveStory } from '../../data/db';
+import { addLearner, addWord, db, ensureDefaultLearner, listStories, listWords, saveStory } from '../../data/db';
 import { buildStory } from '../../domain/stories';
 import type { Story, Word, WordInput } from '../../domain/types';
 import { ToastProvider } from '../../components/Toast';
-import { AppStateProvider } from '../../state/AppState';
+import { AppStateProvider, useAppState } from '../../state/AppState';
 import { StoriesPage } from './StoriesPage';
 import { StoryView } from './StoryView';
 
@@ -681,5 +681,85 @@ describe('StoryView', () => {
     expect(hebrew[1]?.querySelector('mark')).toBeNull();
     // An empty English line is not rendered.
     expect(lineEnglish(document.body)).toEqual(['Ruth writes every day.']);
+  });
+});
+
+describe('StoriesPage: learner switch', () => {
+  function Switch({ to }: { to: string }) {
+    const { switchLearner } = useAppState();
+    return (
+      <button type="button" onClick={() => void switchLearner(to)}>
+        Switch now
+      </button>
+    );
+  }
+
+  async function renderWithSwitch(entry: string, words: WordInput[] = []) {
+    const user = userEvent.setup();
+    const me = await ensureDefaultLearner();
+    await addWordsInOrder(me.id, words);
+    await new Promise((r) => setTimeout(r, 5));
+    const dana = await addLearner('Dana');
+    render(
+      <AppStateProvider>
+        <MemoryRouter initialEntries={[entry]}>
+          <Switch to={dana.id} />
+          <StoriesPage seedFn={() => 7} />
+        </MemoryRouter>
+      </AppStateProvider>,
+    );
+    await screen.findByRole('tablist', { name: 'Stories' });
+    return { user, me, dana };
+  }
+
+  it('"Pasted story saved." and the other messages about the old learner are gone after a switch', async () => {
+    const { user } = await renderWithSwitch('/?tab=ai');
+    await user.type(screen.getByRole('textbox', { name: 'Paste a story' }), 'Just English here.');
+    await user.click(screen.getByRole('button', { name: 'Save pasted story' }));
+    expect(await screen.findByText(/No Hebrew lines found/)).toBeInTheDocument();
+
+    await user.clear(screen.getByRole('textbox', { name: 'Paste a story' }));
+    await user.paste(`${SEFER} טוֹב.\nThe book is good.`);
+    await user.click(screen.getByRole('button', { name: 'Save pasted story' }));
+    expect(await screen.findByText('Pasted story saved.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Switch now' }));
+    await waitFor(() => expect(screen.queryByText('Pasted story saved.')).not.toBeInTheDocument());
+    expect(screen.queryByRole('link', { name: 'See saved stories' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/No Hebrew lines found/)).not.toBeInTheDocument();
+  });
+
+  it('the build message is gone after a switch', async () => {
+    const { user } = await renderWithSwitch('/', [BOOK, WRITE]);
+    await user.click(await screen.findByRole('button', { name: 'Select none' }));
+    await user.click(screen.getByRole('button', { name: 'Build a story' }));
+    expect(await screen.findByText(NO_STORY)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Switch now' }));
+    expect(await screen.findByText('You have no words yet.')).toBeInTheDocument();
+    expect(screen.queryByText(NO_STORY)).not.toBeInTheDocument();
+  });
+
+  it('a failed save of the old learner is gone after a switch', async () => {
+    const { user, dana } = await renderWithSwitch('/', [BOOK, WRITE]);
+    await addWord(dana.id, BOOK);
+    await user.click(await screen.findByRole('button', { name: 'Build a story' }));
+    vi.spyOn(db.stories, 'put').mockRejectedValueOnce(new Error('disk full'));
+    await user.click(screen.getByRole('button', { name: 'Save story' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Switch now' }));
+    expect(await screen.findByText('(1 selected)')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('"Prompt copied" is gone after a switch', async () => {
+    const { user } = await renderWithSwitch('/?tab=ai', [BOOK, WRITE]);
+    await user.click(await screen.findByRole('button', { name: 'Copy AI prompt' }));
+    expect(await screen.findByText('Prompt copied')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Switch now' }));
+    expect(await screen.findByText('You have no words yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Prompt copied')).not.toBeInTheDocument();
   });
 });

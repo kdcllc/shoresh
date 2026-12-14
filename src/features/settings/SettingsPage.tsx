@@ -38,13 +38,18 @@ function readFileText(file: File): Promise<string> {
 
 const NAME_ERROR = 'Enter a name.';
 
-type Message = { kind: 'ok' | 'error'; text: ReactNode };
+type Message = {
+  kind: 'ok' | 'error';
+  text: ReactNode;
+  /** False when the message sits far from what the learner is working on: scrolling to it would lose their place. */
+  scroll?: boolean;
+};
 
 function MessageLine({ message }: { message: Message | null }) {
   const ref = useRef<HTMLParagraphElement>(null);
   // It shows below the button, often behind the bottom bar on a phone: bring it into view.
   useEffect(() => {
-    if (message) ref.current?.scrollIntoView?.({ block: 'nearest' });
+    if (message && message.scroll !== false) ref.current?.scrollIntoView?.({ block: 'nearest' });
   }, [message]);
   if (!message) return null;
   return (
@@ -64,6 +69,23 @@ function NameError({ id }: { id: string }) {
     <p ref={ref} id={id} className="error">
       {NAME_ERROR}
     </p>
+  );
+}
+
+/** Offered after importing a learner who is not the active one; gone once they are. */
+function SwitchTo({ target, onSwitch }: { target: Learner; onSwitch: (target: Learner) => void }) {
+  const { learner, learners } = useAppState();
+  const ref = useRef<HTMLButtonElement>(null);
+  // A new learner's row appears above after the message was scrolled to and pushes it down: bring it back into view.
+  const listed = learners.some((l) => l.id === target.id);
+  useEffect(() => {
+    if (listed) ref.current?.closest('[role="status"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [listed]);
+  if (learner?.id === target.id) return null;
+  return (
+    <button ref={ref} type="button" className="switch-to" onClick={() => onSwitch(target)}>
+      Switch to <bdi>{target.name}</bdi>
+    </button>
   );
 }
 
@@ -112,8 +134,10 @@ function LearnerRow({
     focusNext.current = 'rename';
     setError(false);
     setEditing(false);
+    // The message sits below the add form, far from this row: the row, not the message, stays in view.
     onMessage({
       kind: 'ok',
+      scroll: false,
       text: (
         <>
           Renamed to <bdi>{name.trim()}</bdi>.
@@ -190,7 +214,7 @@ function LearnerRow({
 }
 
 export function SettingsPage() {
-  const { learner, learners, addLearner, showNiqqud, setShowNiqqud, refresh } = useAppState();
+  const { learner, learners, addLearner, switchLearner, showNiqqud, setShowNiqqud, refresh } = useAppState();
   const [theme, setTheme] = useState<ThemeChoice>(getThemeChoice);
   const [newName, setNewName] = useState('');
   const [nameError, setNameError] = useState(false);
@@ -198,7 +222,9 @@ export function SettingsPage() {
   const [dataMessage, setDataMessage] = useState<Message | null>(null);
   const [busy, setBusy] = useState(false);
   const newNameRef = useRef<HTMLInputElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
   const adding = useRef(false);
+
   // A control loses focus when it is disabled: the one that started the work gets it back.
   const refocus = useRef<HTMLElement | null>(null);
 
@@ -266,6 +292,20 @@ export function SettingsPage() {
     }
   }
 
+  async function onSwitchTo(target: Learner) {
+    // The button is about to go away: keep focus in this group first.
+    importRef.current?.focus({ preventScroll: true });
+    await switchLearner(target.id);
+    setDataMessage({
+      kind: 'ok',
+      text: (
+        <>
+          Switched to <bdi>{target.name}</bdi>.
+        </>
+      ),
+    });
+  }
+
   async function onImport(e: ChangeEvent<HTMLInputElement>) {
     const input = e.target;
     const file = input.files?.[0];
@@ -287,7 +327,8 @@ export function SettingsPage() {
         text: (
           <>
             Imported <bdi>{result.learner.name}</bdi>: {result.words} words, {result.reviews} reviews, {result.stories}{' '}
-            stories.
+            stories.{' '}
+            <SwitchTo target={result.learner} onSwitch={(t) => void onSwitchTo(t)} />
           </>
         ),
       });
@@ -386,6 +427,7 @@ export function SettingsPage() {
         <div className="field">
           <label htmlFor="import-file">Import</label>
           <input
+            ref={importRef}
             id="import-file"
             type="file"
             aria-label="Import"

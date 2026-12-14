@@ -75,6 +75,8 @@
 }
 
 .review-grades {
+  /* After a failed save the buttons are scrolled into view: the page's scroll padding keeps them above the bottom bar. */
+  scroll-margin-block-end: var(--space-2);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.5rem;

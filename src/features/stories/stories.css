@@ -97,17 +97,20 @@
   margin-block-start: calc((1.2rem * 1.6 - 1.5rem) / 2);
 }
 
-/* A phrase wraps between its words; a single word is never split. */
-.story-word-hebrew {
-  min-inline-size: min-content;
+/* Hebrew and English share one wrapping text: a phrase wraps between its words, and a word
+   breaks inside itself only when it alone is wider than the line. */
+.story-word-text {
+  flex: 1 1 0;
+  min-inline-size: 0;
   overflow-wrap: break-word;
+}
+
+.story-word-hebrew {
   font-size: 1.2rem;
 }
 
 .story-word-english {
-  min-inline-size: 0;
   color: var(--muted);
-  overflow-wrap: anywhere;
 }
 
 .story-picker-empty {

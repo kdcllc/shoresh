@@ -3,10 +3,11 @@
 // Keyboard: Space shows the answer; 1–4 grade Again / Hard / Good / Easy once it is shown.
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { EmptyState } from '../../components/EmptyState';
 import { HebrewText } from '../../components/HebrewText';
 import { ProgressBar } from '../../components/ProgressBar';
+import { useRecount } from '../../components/useRecount';
 import { countDueReviews, dueReviews, listWords, saveReview } from '../../data/db';
 import { formatRoot } from '../../domain/roots';
 import { grade } from '../../domain/srs';
@@ -73,6 +74,12 @@ export function ReviewPage() {
   // Bumped whenever a fresh session starts, so a save that was running meanwhile is ignored.
   const session = useRef(0);
   const pendingFocus = useRef<FocusTarget | null>(null);
+  // Set when a recount replaces what is on screen: if the focused element went away, focus moves here.
+  const recoverFocus = useRef<'show' | 'summary' | null>(null);
+  const recount = useRecount();
+  const locationKey = useLocation().key;
+  const seen = useRef({ recount, locationKey });
+  const gradesRef = useRef<HTMLDivElement>(null);
   const showRef = useRef<HTMLButtonElement>(null);
   const answerRef = useRef<HTMLDivElement>(null);
   const summaryRef = useRef<HTMLHeadingElement>(null);
@@ -84,6 +91,8 @@ export function ReviewPage() {
     const now = new Date();
     void Promise.all([dueReviews(learnerId, now), listWords(learnerId)]).then(([states, words]) => {
       if (cancelled) return;
+      // A count that started while this batch was loading must not replace it.
+      session.current += 1;
       const byId = new Map(words.map((w) => [w.id, w]));
       const cards: Card[] = [];
       for (const state of states) {
@@ -96,6 +105,7 @@ export function ReviewPage() {
       setTally(EMPTY_TALLY);
       setSummary(null);
       setSaveFailed(false);
+      if (cards.length === 0) recoverFocus.current = null;
     });
     return () => {
       cancelled = true;
@@ -117,6 +127,48 @@ export function ReviewPage() {
       el.focus();
     }
   });
+
+  // Focus the browser dropped because its element was replaced goes to the new screen's heading or button.
+  useLayoutEffect(() => {
+    const target = recoverFocus.current;
+    if (target === null) return;
+    const el = target === 'show' ? showRef.current : summaryRef.current;
+    if (!el) return;
+    recoverFocus.current = null;
+    const active = document.activeElement;
+    if (active === null || active === document.body || !document.body.contains(active)) el.focus();
+  });
+
+  // The page came back, a minute passed, or Review was pressed again: count what is due now.
+  // A session with cards left is never touched, and neither is one whose grade is being saved.
+  useEffect(() => {
+    if (seen.current.recount === recount && seen.current.locationKey === locationKey) return;
+    seen.current = { recount, locationKey };
+    if (learnerId === undefined || loaded === null || loaded.learnerId !== learnerId || busy.current) return;
+    const inSession = summary === null && index < loaded.cards.length;
+    if (inSession) return;
+    const started = session.current;
+    const shownSummary = summary;
+    void countDueReviews(learnerId, new Date()).then(
+      (due) => {
+        if (session.current !== started || busy.current) return;
+        if (shownSummary !== null) {
+          if (shownSummary.remaining === due) return;
+          recoverFocus.current = 'summary';
+          setSummary({ remaining: due });
+        } else if (due > 0) {
+          recoverFocus.current = 'show';
+          setRound((r) => r + 1);
+        }
+      },
+      () => undefined,
+    );
+  }, [recount, locationKey, learnerId, loaded, summary, index]);
+
+  // After a failed save the message and all four grades must clear the bottom bar.
+  useEffect(() => {
+    if (saveFailed) gradesRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [saveFailed]);
 
   const reveal = useCallback(() => {
     pendingFocus.current = 'answer';
@@ -297,7 +349,7 @@ export function ReviewPage() {
                 Could not save this answer. Try again.
               </p>
             )}
-            <div className="review-grades" role="group" aria-label="Grade">
+            <div className="review-grades" role="group" aria-label="Grade" ref={gradesRef}>
               {GRADES.map((g, i) => (
                 <button
                   key={g.grade}
