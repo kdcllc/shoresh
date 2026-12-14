@@ -2,15 +2,17 @@
 // and imports the chosen new rows in one transaction. Nothing is fetched; the text
 // comes only from what the learner pastes, types or picks.
 
-import { useState, type ChangeEvent, type ClipboardEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
+import { Icon } from '../../components/Icon';
 import { planImport, saveImport, type PlannedRow } from '../../data/importWords';
 import { MAX_IMPORT_ROWS, parseImport, type ImportFormat } from '../../domain/importParse';
 import { formatRoot } from '../../domain/roots';
 import type { PartOfSpeech } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
 import { htmlTableToTsv } from './clipboard';
+import './import.css';
 
 /** Largest file the screen reads: 1 MB. */
 const MAX_FILE_BYTES = 1_048_576;
@@ -78,7 +80,12 @@ export function ImportPage() {
   const [included, setIncluded] = useState<ReadonlySet<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [added, setAdded] = useState<number | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'preview' | 'import' | null>(null);
+  const [emptyError, setEmptyError] = useState(false);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const stepTwoRef = useRef<HTMLHeadingElement>(null);
+  const importRef = useRef<HTMLButtonElement>(null);
+  const reviewLinkRef = useRef<HTMLAnchorElement>(null);
 
   const learnerId = learner?.id;
   // A preview belongs to the learner and the text it was planned for; switching
@@ -86,9 +93,28 @@ export function ImportPage() {
   const shown = preview !== null && preview.learnerId === learnerId && preview.text === text ? preview : null;
   const chosen = shown ? shown.rows.filter((row, i) => row.status === 'new' && included.has(i)) : [];
 
+  // Focus moves once the element it belongs to exists: step 2 with a fresh preview,
+  // the Start review link after importing.
+  useLayoutEffect(() => {
+    if (!shown) return;
+    stepTwoRef.current?.focus({ preventScroll: true });
+    stepTwoRef.current?.scrollIntoView?.({ block: 'start' });
+  }, [shown]);
+
+  // A failed save leaves the learner at the Import button, next to the message; a button
+  // that was disabled while working may have lost focus.
+  useLayoutEffect(() => {
+    if (error !== null && shown) importRef.current?.focus();
+  }, [error, shown]);
+
+  useLayoutEffect(() => {
+    if (added !== null) reviewLinkRef.current?.focus();
+  }, [added]);
+
   function changeText(next: string) {
     setText(next);
     setPreview(null);
+    setEmptyError(false);
   }
 
   function onPaste(e: ClipboardEvent<HTMLTextAreaElement>) {
@@ -127,7 +153,13 @@ export function ImportPage() {
 
   async function onPreview() {
     if (learnerId === undefined) return;
-    setBusy(true);
+    if (text.trim() === '') {
+      setEmptyError(true);
+      setPreview(null);
+      textRef.current?.focus();
+      return;
+    }
+    setBusy('preview');
     setError(null);
     setAdded(null);
     try {
@@ -143,7 +175,7 @@ export function ImportPage() {
       setPreview(null);
       setError(`Could not preview these words: ${errorText(err)}`);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -156,21 +188,32 @@ export function ImportPage() {
     });
   }
 
+  function includeAll() {
+    if (!shown) return;
+    const all = new Set<number>();
+    shown.rows.forEach((row, i) => {
+      if (row.status === 'new') all.add(i);
+    });
+    setIncluded(all);
+  }
+
   async function onImport() {
     if (!shown || learnerId === undefined || chosen.length === 0) return;
-    setBusy(true);
+    setBusy('import');
     setError(null);
     try {
       const source = sourceChoice === 'Other' ? sourceName : sourceChoice;
       const result = await saveImport(learnerId, chosen, source);
       setPreview(null);
       setIncluded(new Set());
+      // The words are saved; leaving them in the box invites a second import.
+      setText('');
       setAdded(result.added);
       refresh();
     } catch (err) {
       setError(`Could not import the words: ${errorText(err)}. No words were added.`);
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -184,89 +227,119 @@ export function ImportPage() {
 
   return (
     <section className="import-page">
+      <Link to="/" className="back-link">
+        <Icon name="back" size={18} />
+        Back to words
+      </Link>
       <h1>Import words</h1>
 
-      <ul className="import-help">
-        <li>
-          <strong>Pealim dictionary table:</strong> select the whole table on the dictionary page, from the Word
-          heading to the last row, copy it and paste it below.
-        </li>
-        <li>
-          <strong>Pealim search results:</strong> select the results on the search page, copy them and paste them
-          below.
-        </li>
-        <li>
-          <strong>Duolingo word list:</strong> type or paste one word per line as <code>hebrew - english</code>.
-        </li>
-        <li>
-          <strong>CSV file:</strong> the first row names the columns, for example{' '}
-          <code>Hebrew,English,Root,Part of speech</code>.
-        </li>
-      </ul>
+      <div className="import-step">
+        <h2>Add your list</h2>
 
-      <div className="field">
-        <label htmlFor="import-text">Paste words</label>
-        <textarea
-          id="import-text"
-          dir="auto"
-          rows={8}
-          value={text}
-          onChange={(e) => changeText(e.target.value)}
-          onPaste={onPaste}
-        />
-      </div>
+        <details className="import-details">
+          <summary>What can I paste?</summary>
+          <ul className="import-help">
+            <li>
+              <strong>Pealim dictionary table:</strong> select the whole table on the dictionary page, from the Word
+              heading to the last row, copy it and paste it below.
+            </li>
+            <li>
+              <strong>Pealim search results:</strong> select the results on the search page, copy them and paste them
+              below.
+            </li>
+            <li>
+              <strong>Duolingo word list:</strong> type or paste one word per line as <code>hebrew - english</code>.
+            </li>
+            <li>
+              <strong>CSV file:</strong> the first row names the columns, for example{' '}
+              <code>Hebrew,English,Root,Part of speech</code>.
+            </li>
+          </ul>
+        </details>
 
-      <div className="field">
-        <label htmlFor="import-file">Or choose a file</label>
-        <input id="import-file" type="file" accept=".csv,.tsv,.txt" onChange={(e) => void onFile(e)} />
-      </div>
-
-      <div className="field">
-        <label htmlFor="import-source">Source</label>
-        <select
-          id="import-source"
-          value={sourceChoice}
-          onChange={(e) => setSourceChoice(e.target.value as SourceChoice)}
-        >
-          <option value="Pealim">Pealim</option>
-          <option value="Duolingo">Duolingo</option>
-          <option value="Other">Other</option>
-        </select>
-      </div>
-
-      {sourceChoice === 'Other' && (
         <div className="field">
-          <label htmlFor="import-source-name">Source name</label>
-          <input
-            id="import-source-name"
-            type="text"
+          <label htmlFor="import-text">Paste words</label>
+          <textarea
+            id="import-text"
+            ref={textRef}
             dir="auto"
-            value={sourceName}
-            onChange={(e) => setSourceName(e.target.value)}
+            rows={8}
+            value={text}
+            aria-invalid={emptyError || undefined}
+            aria-describedby={emptyError ? 'import-text-error' : undefined}
+            onChange={(e) => changeText(e.target.value)}
+            onPaste={onPaste}
           />
+          {emptyError && (
+            <p id="import-text-error" className="error" role="alert">
+              Paste some words or choose a file first.
+            </p>
+          )}
         </div>
-      )}
 
-      <div className="actions">
-        <button type="button" onClick={() => void onPreview()} disabled={busy || learnerId === undefined}>
-          Preview
-        </button>
+        <div className="field">
+          <label htmlFor="import-file">Or choose a file</label>
+          <input id="import-file" type="file" accept=".csv,.tsv,.txt" onChange={(e) => void onFile(e)} />
+        </div>
+
+        <div className="field">
+          <label htmlFor="import-source">Source</label>
+          <select
+            id="import-source"
+            value={sourceChoice}
+            onChange={(e) => setSourceChoice(e.target.value as SourceChoice)}
+          >
+            <option value="Pealim">Pealim</option>
+            <option value="Duolingo">Duolingo</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        {sourceChoice === 'Other' && (
+          <div className="field">
+            <label htmlFor="import-source-name">Source name</label>
+            <input
+              id="import-source-name"
+              type="text"
+              dir="auto"
+              value={sourceName}
+              onChange={(e) => setSourceName(e.target.value)}
+            />
+          </div>
+        )}
+
+        <div className="actions">
+          <button
+            type="button"
+            className={shown ? undefined : 'primary'}
+            onClick={() => void onPreview()}
+            disabled={busy !== null || learnerId === undefined}
+          >
+            {busy === 'preview' ? 'Reading…' : 'Preview'}
+          </button>
+        </div>
       </div>
 
-      {error !== null && (
+      {error !== null && !shown && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
 
       {added !== null && (
-        <p className="notice" role="status">
-          Added {wordsLabel(added)}. <Link to="/">Go to words</Link>
+        <p className="notice import-done" role="status">
+          Added {wordsLabel(added)}. <Link to="/">Go to words</Link>{' '}
+          <Link to="/review" ref={reviewLinkRef}>
+            Start review
+          </Link>
         </p>
       )}
 
       {shown && counts && (
-        <div className="import-preview">
+        <section className="import-preview import-step" aria-labelledby="import-step-two">
+          <h2 id="import-step-two" ref={stepTwoRef} tabIndex={-1}>
+            Check the words
+          </h2>
           <p className="import-format">Format: {FORMAT_LABEL[shown.format]}</p>
           <p className="count">
             {counts.new} new · {counts.duplicate} already have · {counts.problem} with problems
@@ -275,59 +348,86 @@ export function ImportPage() {
             <p className="notice">Showing the first {MAX_IMPORT_ROWS.toLocaleString('en-US')} rows.</p>
           )}
 
+          {counts.new > 0 && (
+            <div className="actions import-bulk">
+              <button type="button" onClick={includeAll} disabled={busy !== null}>
+                Include all
+              </button>
+              <button type="button" onClick={() => setIncluded(new Set())} disabled={busy !== null}>
+                Include none
+              </button>
+            </div>
+          )}
+
           {shown.rows.length > 0 && (
-            <div className="import-table-wrap">
-              <table className="import-table">
-                <thead>
-                  <tr>
-                    <th scope="col">Include</th>
-                    <th scope="col">Hebrew</th>
-                    <th scope="col">English</th>
-                    <th scope="col">Root</th>
-                    <th scope="col">Part of speech</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shown.rows.map((row, i) => {
-                    const root = row.input?.root ?? row.root;
-                    const pos = row.input?.partOfSpeech ?? row.partOfSpeech;
-                    return (
-                      <tr key={i} className={`import-row import-${row.status}`}>
-                        <td>
-                          {row.status === 'new' && (
+            <table className="import-table" role="table">
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Include</th>
+                  <th scope="col" role="columnheader">Hebrew</th>
+                  <th scope="col" role="columnheader">English</th>
+                  <th scope="col" role="columnheader">Root</th>
+                  <th scope="col" role="columnheader">Part of speech</th>
+                  <th scope="col" role="columnheader">Status</th>
+                </tr>
+              </thead>
+              <tbody role="rowgroup">
+                {shown.rows.map((row, i) => {
+                  const root = row.input?.root ?? row.root;
+                  const pos = row.input?.partOfSpeech ?? row.partOfSpeech;
+                  return (
+                    <tr key={i} role="row" className={`import-row import-${row.status}`}>
+                      <td data-label="Include" role="cell">
+                        {row.status === 'new' && (
+                          <label className="import-include">
                             <input
                               type="checkbox"
                               aria-label={`Include ${row.english}`}
                               checked={included.has(i)}
                               onChange={(e) => toggle(i, e.target.checked)}
                             />
-                          )}
-                        </td>
-                        <HebrewText as="td" text={row.hebrew} />
-                        <td>{row.english}</td>
-                        {root ? <HebrewText as="td" text={formatRoot(root)} /> : <td />}
-                        <td>{pos ? POS_LABEL[pos] : ''}</td>
-                        <td>{statusText(row)}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+                          </label>
+                        )}
+                      </td>
+                      <td data-label="Hebrew" role="cell">
+                        <HebrewText text={row.hebrew} />
+                      </td>
+                      <td data-label="English" role="cell">
+                        {row.english}
+                      </td>
+                      <td data-label="Root" role="cell">
+                        {root ? <HebrewText text={formatRoot(root)} /> : null}
+                      </td>
+                      <td data-label="Part of speech" role="cell">
+                        {pos ? POS_LABEL[pos] : ''}
+                      </td>
+                      <td data-label="Status" role="cell">
+                        {statusText(row)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           )}
 
-          <div className="actions">
+          <div className="import-submit">
+            {error !== null && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
             <button
+              ref={importRef}
               type="button"
               className="primary"
               onClick={() => void onImport()}
-              disabled={busy || chosen.length === 0}
+              disabled={busy !== null || chosen.length === 0}
             >
-              Import {wordsLabel(chosen.length)}
+              {busy === 'import' ? 'Importing…' : `Import ${wordsLabel(chosen.length)}`}
             </button>
           </div>
-        </div>
+        </section>
       )}
     </section>
   );
