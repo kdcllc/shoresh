@@ -97,8 +97,10 @@
   margin-block-start: calc((1.2rem * 1.6 - 1.5rem) / 2);
 }
 
+/* A phrase wraps between its words; a single word is never split. */
 .story-word-hebrew {
-  flex: none;
+  min-inline-size: min-content;
+  overflow-wrap: break-word;
   font-size: 1.2rem;
 }
 

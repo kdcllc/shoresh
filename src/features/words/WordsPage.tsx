@@ -76,8 +76,18 @@ export function WordsPage() {
   const { learner, version } = useAppState();
   const [query, changeQuery] = useSearchQuery();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [shownAgain, setShownAgain] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
   const learnerId = learner?.id;
+
+  // An installed app often comes back hours later without a reload: count what is due again.
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') setShownAgain((n) => n + 1);
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
 
   useEffect(() => {
     if (learnerId === undefined) return;
@@ -92,7 +102,7 @@ export function WordsPage() {
     return () => {
       cancelled = true;
     };
-  }, [learnerId, query, version]);
+  }, [learnerId, query, version, shownAgain]);
 
   const ready = loaded !== null && loaded.learnerId === learnerId;
   const searching = query.trim() !== '';

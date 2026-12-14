@@ -160,6 +160,24 @@ describe('WordsPage', () => {
     expect(screen.queryByText(/cards? due/)).not.toBeInTheDocument();
   });
 
+  it('counts the due cards again when the app comes back to the screen', async () => {
+    const me = await ensureDefaultLearner();
+    const word = await addWord(me.id, input(SEFER, 'book'));
+    await postponeReviews(word.id);
+    await renderApp();
+    expect(await screen.findByText('All caught up. Nothing is due right now.')).toBeInTheDocument();
+
+    // Time passes while the app is in the background, then it is shown again without a reload.
+    await db.reviews.where('wordId').equals(word.id).modify({ dueAt: new Date(Date.now() - 1000).toISOString() });
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(await screen.findByText('2 cards due')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/review');
+    expect(screen.queryByText('All caught up. Nothing is due right now.')).not.toBeInTheDocument();
+  });
+
   it('counts the due cards of the active learner', async () => {
     const me = await ensureDefaultLearner();
     await new Promise((r) => setTimeout(r, 5));
