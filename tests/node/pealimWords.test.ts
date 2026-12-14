@@ -1,7 +1,8 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
-import { chooseEntries, lookUpWords, parseSearchPage, sortEntries, splitWords, toTsv } from '../../scripts/pealim-words';
-import type { PealimEntry } from '../../scripts/pealim-words';
+import { chooseEntries, lookUpWords, splitWords } from '../../scripts/pealim-words';
+import type { PealimEntry } from '../../src/domain/api';
+import { parseSearchPage, sortEntries, toTsv } from '../../src/domain/pealim';
 import { parseImport } from '../../src/domain/importParse';
 
 // Made-up rows in the layout of a Pealim search page.
@@ -111,4 +112,8 @@ describe('output', () => {
 
 it('splitWords reads lines and commas, skipping comments and repeats', () => {
   expect(splitWords('# list\r\nBook, ice  cream\n\nbook\nto walk')).toEqual(['book', 'ice cream', 'to walk']);
+});
+
+it('splitWords keeps Hebrew words as typed and still lower-cases English', () => {
+  expect(splitWords('\u200Fשלום\u200F, Book\n\u05D1\u05B7\u05BC\u05D9\u05B4\u05EA')).toEqual(['שלום', 'book', '\u05D1\u05B7\u05BC\u05D9\u05B4\u05EA']);
 });

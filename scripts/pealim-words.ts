@@ -1,18 +1,12 @@
-// Looks up English words on pealim.com and writes a .tsv for Words → Import words.
+// Looks up English or Hebrew words on pealim.com and writes a .tsv for Words → Import words.
 // Usage: node scripts/pealim-words.ts <english>... [--file list.txt] [--out words.tsv] [--all] [--delay-ms N]
 // Exit codes: 0 done, 1 a lookup failed or nothing was found, 2 usage error. Runs with Node type stripping, no dependencies.
 import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import type { PealimEntry } from '../src/domain/api.ts';
+import { isHebrewQuery, normalizeQuery, parseSearchPage, pealimLookupUrl, sortEntries, toTsv } from '../src/domain/pealim.ts';
 
 export type FetchFn = typeof fetch;
-
-export interface PealimEntry {
-  hebrew: string;
-  transliteration: string;
-  root: string;
-  partOfSpeech: string;
-  meaning: string;
-}
 
 export interface Lookup {
   word: string;
@@ -43,93 +37,6 @@ const USAGE =
   'usage: node scripts/pealim-words.ts <english>... [--file list.txt] [--out words.tsv] [--all] [--delay-ms N]';
 
 // ---------------------------------------------------------------------------
-// Search page parsing
-// ---------------------------------------------------------------------------
-
-const ENTITIES: Readonly<Record<string, string>> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-
-function decodeEntities(text: string): string {
-  return text.replace(/&(?:#x([\da-f]+)|#(\d+)|([a-z]+));/gi, (whole, hex, dec, name) => {
-    if (hex) return String.fromCodePoint(parseInt(hex, 16));
-    if (dec) return String.fromCodePoint(Number(dec));
-    return ENTITIES[String(name).toLowerCase()] ?? whole;
-  });
-}
-
-function textOf(html: string): string {
-  return decodeEntities(html.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
-}
-
-/** Reads the results table of a search page; throws when the page is not laid out as expected. */
-export function parseSearchPage(html: string): PealimEntry[] {
-  const table = /<table[^>]*\bdict-table-t\b[^>]*>([\s\S]*?)<\/table>/.exec(html)?.[1];
-  if (table === undefined) {
-    if (/No results for/i.test(html)) return [];
-    throw new Error('unexpected page layout (no results table); Pealim may have changed its pages');
-  }
-  const body = /<tbody[^>]*>([\s\S]*)<\/tbody>/.exec(table)?.[1] ?? '';
-  return [...body.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => {
-    const cells = [...(row[1] ?? '').matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((cell) => cell[1] ?? '');
-    const [wordCell = '', rootCell = '', posCell = '', meaningCell = ''] = cells;
-    const hebrew = textOf(/<span class="menukad">([\s\S]*?)<\/span>/.exec(wordCell)?.[1] ?? '');
-    const meaning = textOf(meaningCell).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu, '').replace(/\s+/g, ' ').trim();
-    if (hebrew === '' || meaning === '') {
-      throw new Error('unexpected page layout (a row has no Hebrew or no meaning); Pealim may have changed its pages');
-    }
-    const root = textOf(rootCell);
-    return {
-      hebrew,
-      transliteration: textOf(/<span class="dict-transcription">([\s\S]*)<\/span>/.exec(wordCell)?.[1] ?? ''),
-      root: root === '-' ? '' : root,
-      partOfSpeech: textOf(posCell),
-      meaning,
-    };
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Matching
-// ---------------------------------------------------------------------------
-
-/** Pealim's usage notes for rare or literary words; everyday words go before them. */
-const UNCOMMON = /\([^)]*\b(?:rare|lit|arch|archaic|bibl|biblical|relig|obsolete|slang)\b[^)]*\)/i;
-
-function normalizeEnglish(text: string): string {
-  return text.toLowerCase().replace(/’/g, "'").replace(/\s+/g, ' ').trim();
-}
-
-/** 0 is the best match; null means `word` is not one of the entry's meanings. */
-function matchRank(word: string, entry: PealimEntry): number | null {
-  const wanted = normalizeEnglish(word);
-  const senses = normalizeEnglish(entry.meaning.replace(/\([^)]*\)/g, ' '))
-    .split(/[;,]/)
-    .map((sense) => sense.trim())
-    .filter((sense) => sense !== '');
-  let at = senses.indexOf(wanted);
-  let rank = 0;
-  if (at < 0) {
-    // "write" also finds the verb "to write", after any noun or adjective "write".
-    at = senses.indexOf(`to ${wanted}`);
-    rank = 10;
-  }
-  if (at < 0) return null;
-  if (at > 0) rank += 4;
-  else if (senses.length > 1) rank += 2;
-  return UNCOMMON.test(entry.meaning) ? rank + 5 : rank;
-}
-
-export function sortEntries(word: string, entries: PealimEntry[]): Pick<Lookup, 'matches' | 'others'> {
-  const ranked = entries.map((entry) => ({ entry, rank: matchRank(word, entry) }));
-  return {
-    matches: ranked
-      .filter((r): r is { entry: PealimEntry; rank: number } => r.rank !== null)
-      .sort((a, b) => a.rank - b.rank)
-      .map((r) => r.entry),
-    others: ranked.filter((r) => r.rank === null).map((r) => r.entry),
-  };
-}
-
-// ---------------------------------------------------------------------------
 // Lookup and output
 // ---------------------------------------------------------------------------
 
@@ -146,7 +53,7 @@ export async function lookUpWords(words: string[], options: LookupOptions): Prom
     } else {
       if (index > 0) await delay(options.delayMs);
       try {
-        const res = await doFetch(`https://www.pealim.com/search/?q=${encodeURIComponent(word)}`, {
+        const res = await doFetch(pealimLookupUrl(word), {
           signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
         });
         refused = res.status === 403 || res.status === 429;
@@ -171,14 +78,6 @@ export function chooseEntries(lookups: Lookup[], all: boolean): PealimEntry[] {
     }
   }
   return [...chosen.values()];
-}
-
-/** Tab-separated text with the header names of docs/IMPORT.md, format 3. */
-export function toTsv(entries: PealimEntry[]): string {
-  const rows = entries.map((e) => [e.hebrew, e.transliteration, e.root, e.partOfSpeech, e.meaning]);
-  return [['Hebrew', 'Transliteration', 'Root', 'Part of speech', 'English'], ...rows]
-    .map((cells) => `${cells.join('\t')}\n`)
-    .join('');
 }
 
 function show(entry: PealimEntry): string {
@@ -207,7 +106,7 @@ export function splitWords(text: string): string[] {
     .split(/\r?\n/)
     .filter((line) => !line.trimStart().startsWith('#'))
     .flatMap((line) => line.split(','))
-    .map(normalizeEnglish)
+    .map((word) => (isHebrewQuery(word) ? normalizeQuery(word) : normalizeQuery(word).replace(/\u2019/g, "'")))
     .filter((word) => word !== '');
   return [...new Set(words)];
 }

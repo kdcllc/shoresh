@@ -61,7 +61,9 @@ forms either one was typed with.
 
 - No content from Pealim, Duolingo or any dictionary site may be copied into the app,
   its seed data, its stories or its tests. Seed words and story frames are original.
-- Pealim may only be **linked**, with the root's bare letters as the query:
+- Pealim may be **linked**, with the root's bare letters as the query:
   `https://www.pealim.com/search/?q=<root>` (for example
-  `https://www.pealim.com/search/?q=כתב`). Following the link is the user's action; the
-  app makes no request to it.
+  `https://www.pealim.com/search/?q=כתב`). Following the link is the user's action.
+- A signed-in learner may look up a word they type. The app's API makes that one request
+  to Pealim, stores nothing from it on the server, and only the entries the learner picks
+  are saved, to their own list.
