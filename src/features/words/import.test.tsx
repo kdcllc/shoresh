@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../../App';
-import { addWord, db, ensureDefaultLearner, listWords } from '../../data/db';
+import { addLearner, addWord, db, ensureDefaultLearner, listWords } from '../../data/db';
 import type { Word } from '../../domain/types';
 import { htmlTableToTsv } from './clipboard';
 
@@ -533,6 +533,81 @@ describe('ImportPage after the preview', () => {
     expect(box).not.toBeChecked();
     await user.click(label as HTMLElement);
     expect(box).toBeChecked();
+  });
+});
+
+describe('ImportPage learner switch', () => {
+  it('drops "Added N words" and an import error of the previous learner, and keeps the pasted text', async () => {
+    const me = await ensureDefaultLearner();
+    await new Promise((r) => setTimeout(r, 5));
+    const dana = await addLearner('Dana');
+    const user = await renderApp();
+    await pasteText(user, `${KELEV} - dog`);
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await screen.findByText('Format: Word list');
+    await user.click(screen.getByRole('button', { name: 'Import 1 word' }));
+    await screen.findByText(/^Added 1 word\./);
+
+    await pasteText(user, `${HATUL} - cat`);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await waitFor(() => expect(screen.queryByText(/^Added/)).not.toBeInTheDocument());
+    expect(textarea()).toHaveValue(`${HATUL} - cat`);
+
+    // An error of the second learner goes the same way.
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await screen.findByText('Format: Word list');
+    const fail = () => {
+      throw new Error('forced failure');
+    };
+    db.words.hook('creating', fail);
+    try {
+      await user.click(screen.getByRole('button', { name: 'Import 1 word' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(/forced failure/);
+    } finally {
+      db.words.hook('creating').unsubscribe(fail);
+    }
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), me.id);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(textarea()).toHaveValue(`${HATUL} - cat`);
+  });
+
+  it('says nothing to the next learner about an import that finishes after the switch', async () => {
+    const me = await ensureDefaultLearner();
+    await new Promise((r) => setTimeout(r, 5));
+    const dana = await addLearner('Dana');
+    const user = await renderApp();
+    await pasteText(user, `${KELEV} - dog`);
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await screen.findByText('Format: Word list');
+    let finish = () => {};
+    gate.save = new Promise((resolve) => {
+      finish = resolve;
+    });
+    await user.click(screen.getByRole('button', { name: 'Import 1 word' }));
+    const learners = screen.getByRole('combobox', { name: 'Switch learner' });
+    await user.selectOptions(learners, dana.id);
+    finish();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Preview' })).toBeEnabled());
+    expect(screen.queryByText(/^Added/)).not.toBeInTheDocument();
+    expect(textarea()).toHaveValue(`${KELEV} - dog`);
+    expect(await listWords(me.id)).toHaveLength(1);
+    expect(await listWords(dana.id)).toHaveLength(0);
+
+    // Back at the first learner the saved rows are not offered again as new.
+    await user.selectOptions(learners, me.id);
+    await waitFor(() => expect(learners).toHaveValue(me.id));
+    expect(screen.queryByRole('button', { name: 'Import 1 word' })).not.toBeInTheDocument();
+  });
+
+  it('drops the empty-box message of the previous learner', async () => {
+    await ensureDefaultLearner();
+    await new Promise((r) => setTimeout(r, 5));
+    const dana = await addLearner('Dana');
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Paste some words or choose a file first.');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 });
 

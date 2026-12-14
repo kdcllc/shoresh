@@ -1,7 +1,7 @@
 // Add or edit a word. With no `word` prop it adds a word for the active learner; with
 // one it edits that word. Suggests root details when the Hebrew matches a seed word.
 
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
 import { useToast } from '../../components/Toast';
@@ -133,6 +133,24 @@ export interface WordFormProps {
   onSaved?: () => void;
 }
 
+/** Scrolls at once, without animation, so that `el` has its top at `top` on the screen. */
+function scrollActionsTo(el: HTMLElement, top: number) {
+  const delta = el.getBoundingClientRect().top - top;
+  if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: 'instant' });
+}
+
+/**
+ * Scrolls at once, and only when `el` is not fully in view: the element's scroll margin keeps it
+ * clear of the toast at the top, the page's scroll padding clear of the bottom bar.
+ */
+function showOnScreen(el: HTMLElement) {
+  const { top, bottom } = el.getBoundingClientRect();
+  const covered = (style: CSSStyleDeclaration, name: string) => parseFloat(style.getPropertyValue(name)) || 0;
+  const start = covered(getComputedStyle(el), 'scroll-margin-top');
+  const end = window.innerHeight - covered(getComputedStyle(document.documentElement), 'scroll-padding-bottom');
+  if (top < start || bottom > end) el.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+}
+
 export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
   const { learner, refresh } = useAppState();
   const navigate = useNavigate();
@@ -146,6 +164,14 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
   const [saving, setSaving] = useState<SaveMode | null>(null);
   const [filled, setFilled] = useState<{ pos: string; root: string } | null>(null);
   const [moreOpen, setMoreOpen] = useState(() => hasMoreDetails(word));
+  // Empty space that stands where the root-list box was, so the buttons stay under the
+  // learner's thumb after "Save and add another"; it goes at the next typing.
+  const [holdSpace, setHoldSpace] = useState(0);
+  const [holdRound, setHoldRound] = useState(0);
+  const holdFrom = useRef<number | null>(null);
+  const settleAt = useRef<number | null>(null);
+  const keepButtons = useRef(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const savingRef = useRef(false);
   const lastAnotherAt = useRef(0);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -163,7 +189,44 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
     if (editing) headingRef.current?.focus();
   }, [editing]);
 
+  // After the form was emptied, measure where the buttons went and fill the gap above them. When
+  // the buttons are not kept, show the Hebrew box: WebKit drops the scroll of a focus() call that
+  // comes before the form gets shorter.
+  useLayoutEffect(() => {
+    if (holdRound === 0) return;
+    const before = holdFrom.current;
+    holdFrom.current = null;
+    if (before === null) {
+      if (hebrewRef.current) showOnScreen(hebrewRef.current);
+      return;
+    }
+    if (!actionsRef.current) return;
+    const now = actionsRef.current.getBoundingClientRect().top;
+    const space = Math.max(0, Math.round(before - now));
+    if (space > 0) {
+      settleAt.current = before;
+      setHoldSpace(space);
+    } else {
+      scrollActionsTo(actionsRef.current, before);
+    }
+  }, [holdRound]);
+
+  // On a scrolled page the browser may move the scroll position itself when the space appears.
+  useLayoutEffect(() => {
+    const before = settleAt.current;
+    settleAt.current = null;
+    if (before !== null && actionsRef.current) scrollActionsTo(actionsRef.current, before);
+  }, [holdSpace]);
+
+  // Keeping the buttons may have left the Hebrew box out of view: bring it back at the next typing.
+  useLayoutEffect(() => {
+    if (state.hebrew === '' || !keepButtons.current) return;
+    keepButtons.current = false;
+    if (hebrewRef.current) showOnScreen(hebrewRef.current);
+  }, [state.hebrew]);
+
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
+    setHoldSpace(0);
     setState((s) => ({ ...s, [key]: value }));
     if (key === 'hebrew' || key === 'english') {
       const field: 'hebrew' | 'english' = key;
@@ -206,7 +269,8 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
     if (savingRef.current) return;
     // A double tap on "Save and add another": the second tap must not submit the emptied form.
     if (mode === 'another' && Date.now() - lastAnotherAt.current < ANOTHER_GAP_MS) {
-      hebrewRef.current?.focus();
+      hebrewRef.current?.focus({ preventScroll: true });
+      if (!keepButtons.current && hebrewRef.current) showOnScreen(hebrewRef.current);
       return;
     }
     const errors: FieldErrors = {};
@@ -228,6 +292,12 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
     if (!learner && !word) return;
     setFieldErrors({});
     setSubmitError(null);
+    // Where the buttons are when tapped: kept after "Save and add another", also when the root-list
+    // box goes away (only with More details closed; open, the Hebrew box in view matters more).
+    const heldFrom =
+      mode === 'another' && !word && !moreOpen && actionsRef.current
+        ? actionsRef.current.getBoundingClientRect().top
+        : null;
     savingRef.current = true;
     setSaving(mode);
     const input = toInput(state, parsedRoot);
@@ -260,6 +330,9 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
       navigate('/');
       return;
     }
+    keepButtons.current = heldFrom !== null;
+    holdFrom.current = heldFrom;
+    setHoldRound((n) => n + 1);
     const cleared: FormState = {
       ...initialState(undefined),
       source: state.source,
@@ -272,7 +345,8 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
     lastAnotherAt.current = Date.now();
     savingRef.current = false;
     setSaving(null);
-    hebrewRef.current?.focus();
+    // Scrolling Hebrew into view would move the buttons the held space is there to keep.
+    hebrewRef.current?.focus(heldFrom !== null ? { preventScroll: true } : undefined);
   }
 
   const f = (name: string) => `${id}-${name}`;
@@ -335,6 +409,8 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
           </div>
         )}
 
+        {holdSpace > 0 && <div className="seed-space" aria-hidden="true" style={{ blockSize: holdSpace }} />}
+
         <div className="field">
           <div className="label-row">
             <label htmlFor={f('english')}>English</label>
@@ -370,7 +446,10 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
           ref={detailsRef}
           className="more-details"
           open={moreOpen}
-          onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+          onToggle={(e) => {
+            setMoreOpen(e.currentTarget.open);
+            if (e.currentTarget.open) setHoldSpace(0);
+          }}
         >
           <summary>More details</summary>
           <div className="more-details-body">
@@ -505,7 +584,7 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
           </p>
         )}
 
-        <div className="actions">
+        <div className="actions" ref={actionsRef}>
           <button type="submit" className="primary" disabled={saving !== null}>
             {savingLabel('save', 'Save')}
           </button>

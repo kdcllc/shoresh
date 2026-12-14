@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../../App';
 import { ToastProvider } from '../../components/Toast';
 import { AppStateProvider } from '../../state/AppState';
@@ -45,6 +45,31 @@ async function openMore(user: ReturnType<typeof userEvent.setup>) {
 async function postponeReviews(wordId: string) {
   const later = new Date(Date.now() + 86_400_000).toISOString();
   await db.reviews.where('wordId').equals(wordId).modify({ dueAt: later });
+}
+
+/**
+ * The form's buttons sit 140px lower while the root-list box is shown, plus the held space once it
+ * is there. `spaceMoves: false` stands for a browser that scrolls by the space on its own.
+ */
+function stubButtonTop(spaceMoves = true) {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    let top = 0;
+    if (this.classList.contains('actions')) {
+      const space = spaceMoves ? document.querySelector<HTMLElement>('.seed-space') : null;
+      top = 400 + (document.querySelector('.seed-suggestion') ? 140 : 0) + (space ? parseFloat(space.style.blockSize) : 0);
+    }
+    return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) };
+  });
+}
+
+/** jsdom has no `scrollIntoView`: this stands in for it until the test ends. */
+function stubScrollIntoView() {
+  const scrollIntoView = vi.fn();
+  Object.defineProperty(Element.prototype, 'scrollIntoView', { value: scrollIntoView, configurable: true });
+  onTestFinished(() => {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+  return scrollIntoView;
 }
 
 /** The text of every Hebrew element inside the word list. */
@@ -176,6 +201,96 @@ describe('WordsPage', () => {
     expect(await screen.findByText('2 cards due')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Start review' })).toHaveAttribute('href', '/review');
     expect(screen.queryByText('All caught up. Nothing is due right now.')).not.toBeInTheDocument();
+  });
+
+  it('counts the due cards again after a minute while the page stays open, keeping search and focus', async () => {
+    const me = await ensureDefaultLearner();
+    const word = await addWord(me.id, input(SEFER, 'book'));
+    await postponeReviews(word.id);
+    // Only the minute timer is fake; the database and the user events run for real.
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    await renderApp();
+    expect(await screen.findByText('All caught up. Nothing is due right now.')).toBeInTheDocument();
+    const box = screen.getByRole('searchbox');
+    await userEvent.setup().type(box, 'bo');
+    box.focus();
+
+    await db.reviews.where('wordId').equals(word.id).modify({ dueAt: new Date(Date.now() - 1000).toISOString() });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60_000);
+    });
+
+    expect(await screen.findByText('2 cards due')).toBeInTheDocument();
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toBe(box);
+    expect(box).toHaveValue('bo');
+    expect(box).toHaveFocus();
+  });
+
+  it('scrolls by the change in height when a recount moves the list while the page is scrolled', async () => {
+    const me = await ensureDefaultLearner();
+    const word = await addWord(me.id, input(SEFER, 'book'));
+    await postponeReviews(word.id);
+    // The search field sits 80px lower when the due card is shown than under the one-line hint.
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top =
+        this.classList.contains('field') && this.closest('.words-page')
+          ? document.querySelector('.due-card')
+            ? 200
+            : 120
+          : 0;
+      return {
+        top,
+        bottom: top,
+        left: 0,
+        right: 0,
+        width: 0,
+        height: 0,
+        x: 0,
+        y: top,
+        toJSON: () => ({}),
+      };
+    });
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    Object.defineProperty(window, 'scrollY', {
+      value: 300,
+      configurable: true,
+    });
+    try {
+      await renderApp();
+      expect(await screen.findByText('All caught up. Nothing is due right now.')).toBeInTheDocument();
+      scrollBy.mockClear();
+
+      await db.reviews
+        .where('wordId')
+        .equals(word.id)
+        .modify({ dueAt: new Date(Date.now() - 1000).toISOString() });
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(await screen.findByText('2 cards due')).toBeInTheDocument();
+      expect(scrollBy).toHaveBeenCalledTimes(1);
+      expect(scrollBy).toHaveBeenCalledWith({ top: 80, behavior: 'instant' });
+
+      // Not scrolled: the page keeps its place and the due card is simply shown.
+      Object.defineProperty(window, 'scrollY', {
+        value: 0,
+        configurable: true,
+      });
+      scrollBy.mockClear();
+      await postponeReviews(word.id);
+      act(() => {
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(await screen.findByText('All caught up. Nothing is due right now.')).toBeInTheDocument();
+      expect(scrollBy).not.toHaveBeenCalled();
+    } finally {
+      delete (window as { scrollY?: number }).scrollY;
+      rect.mockRestore();
+    }
   });
 
   it('counts the due cards of the active learner', async () => {
@@ -616,6 +731,125 @@ describe('WordForm', () => {
     expect(screen.getByLabelText('Hebrew', { selector: 'input' })).toHaveFocus();
     const me = await ensureDefaultLearner();
     expect(await listWords(me.id)).toHaveLength(1);
+  });
+
+  it('keeps the buttons where they were after "Save and add another" on a root-list word, until typing', async () => {
+    const user = await renderApp('/words/new');
+    await user.type(screen.getByLabelText('Hebrew', { selector: 'input' }), KATAV);
+    await user.type(screen.getByLabelText('English', { selector: 'input' }), 'write');
+    expect(await screen.findByText(/Found in the root list:/)).toBeInTheDocument();
+    stubButtonTop();
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    await waitFor(() => expect(screen.getByLabelText('Hebrew', { selector: 'input' })).toHaveValue(''));
+
+    const space = document.querySelector<HTMLElement>('.seed-space');
+    expect(space).not.toBeNull();
+    expect(space?.style.blockSize).toBe('140px');
+    expect(space).toHaveAttribute('aria-hidden', 'true');
+    expect(space?.textContent).toBe('');
+    expect(space?.querySelector('button')).toBeNull();
+    expect(screen.queryByText(/Found in the root list/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Use these details' })).not.toBeInTheDocument();
+    expect(document.querySelector('.actions')?.getBoundingClientRect().top).toBe(540);
+
+    // A second tap at the same spot lands on the button: no error, Hebrew keeps focus, no scrolling.
+    const focus = vi.spyOn(screen.getByLabelText('Hebrew', { selector: 'input' }), 'focus');
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    expect(screen.queryByText('Enter the Hebrew word.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Hebrew', { selector: 'input' })).toHaveFocus();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    expect(document.querySelector('.seed-space')).not.toBeNull();
+
+    await user.type(screen.getByLabelText('Hebrew', { selector: 'input' }), 'א');
+    expect(document.querySelector('.seed-space')).toBeNull();
+  });
+
+  it('scrolls the buttons back when the browser takes the kept space out of the scroll position', async () => {
+    const scrollBy = vi.spyOn(window, 'scrollBy').mockImplementation(() => undefined);
+    const user = await renderApp('/words/new');
+    await user.type(screen.getByLabelText('Hebrew', { selector: 'input' }), KATAV);
+    await user.type(screen.getByLabelText('English', { selector: 'input' }), 'write');
+    stubButtonTop(false);
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    await waitFor(() => expect(document.querySelector('.seed-space')).not.toBeNull());
+    expect(scrollBy.mock.calls).toEqual([[{ top: -140, behavior: 'instant' }]]);
+  });
+
+  it.each([
+    { open: true, shown: 1 },
+    { open: false, shown: 0 },
+  ])('after "Save and add another" brings an off-screen Hebrew box back: More details open $open', async ({ open, shown }) => {
+    const scrollIntoView = stubScrollIntoView();
+    const user = await renderApp('/words/new');
+    const hebrew = screen.getByLabelText('Hebrew', { selector: 'input' });
+    await user.type(hebrew, KATAV);
+    await user.type(screen.getByLabelText('English', { selector: 'input' }), 'write');
+    if (open) await openMore(user);
+    vi.spyOn(hebrew, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -375, 300, 48));
+    const another = screen.getByRole('button', { name: 'Save and add another' });
+    await user.click(another);
+    await waitFor(() => expect(hebrew).toHaveValue(''));
+    expect(scrollIntoView).toHaveBeenCalledTimes(shown);
+    // The second tap of a double tap does the same.
+    await user.click(another);
+    expect(screen.queryByText('Enter the Hebrew word.')).not.toBeInTheDocument();
+    expect(scrollIntoView).toHaveBeenCalledTimes(shown * 2);
+    expect(scrollIntoView.mock.contexts.every((el) => el === hebrew)).toBe(true);
+    // With the buttons kept, the box comes back at the next typing, once.
+    await user.type(hebrew, 'אב');
+    expect(scrollIntoView).toHaveBeenCalledTimes(open ? 2 : 1);
+    expect(scrollIntoView.mock.contexts.every((el) => el === hebrew)).toBe(true);
+  });
+
+  // The box is 48px high, the window 768px; 96px at the top are for the toast, 72px at the bottom for the bar.
+  it.each([
+    { top: 95, shown: 1 },
+    { top: 96, shown: 0 },
+    { top: 648, shown: 0 },
+    { top: 649, shown: 1 },
+  ])('treats a Hebrew box under the toast or the bottom bar as out of view: top $top', async ({ top, shown }) => {
+    const scrollIntoView = stubScrollIntoView();
+    expect(window.innerHeight).toBe(768);
+    const page = document.documentElement;
+    page.style.setProperty('scroll-padding-bottom', '72px');
+    onTestFinished(() => page.removeAttribute('style'));
+    const user = await renderApp('/words/new');
+    const hebrew = screen.getByLabelText('Hebrew', { selector: 'input' });
+    hebrew.style.setProperty('scroll-margin-top', '96px');
+    await user.type(hebrew, SEFER);
+    await user.type(screen.getByLabelText('English', { selector: 'input' }), 'book');
+    await openMore(user);
+    vi.spyOn(hebrew, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, top, 300, 48));
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    await waitFor(() => expect(hebrew).toHaveValue(''));
+    expect(scrollIntoView).toHaveBeenCalledTimes(shown);
+  });
+
+  it('does not scroll to Hebrew after "Save and add another" on a word that is not in the root list', async () => {
+    const scrollIntoView = stubScrollIntoView();
+    const user = await renderApp('/words/new');
+    const hebrew = screen.getByLabelText('Hebrew', { selector: 'input' });
+    await user.type(hebrew, 'זברה');
+    await user.type(screen.getByLabelText('English', { selector: 'input' }), 'zebra');
+    expect(screen.queryByText(/Found in the root list/)).not.toBeInTheDocument();
+    vi.spyOn(hebrew, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, -44, 300, 48));
+    const focus = vi.spyOn(hebrew, 'focus');
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    await waitFor(() => expect(hebrew).toHaveValue(''));
+    expect(hebrew).toHaveFocus();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('keeps no space after "Save and add another" with More details open', async () => {
+    const user = await renderApp('/words/new');
+    await user.type(screen.getByLabelText('Hebrew', { selector: 'input' }), KATAV);
+    await user.type(screen.getByLabelText('English', { selector: 'input' }), 'write');
+    await openMore(user);
+    stubButtonTop();
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    await waitFor(() => expect(screen.getByLabelText('Hebrew', { selector: 'input' })).toHaveValue(''));
+    expect(document.querySelector('.seed-space')).toBeNull();
   });
 
   it('drops the "Filled in" line when the root or the part of speech is edited afterwards', async () => {

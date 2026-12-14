@@ -88,6 +88,19 @@ export function ImportPage() {
   const reviewLinkRef = useRef<HTMLAnchorElement>(null);
 
   const learnerId = learner?.id;
+  const learnerRef = useRef(learnerId);
+
+  // What the last import did belongs to the learner who did it; the pasted text stays.
+  const [outcomeOf, setOutcomeOf] = useState(learnerId);
+  if (outcomeOf !== learnerId) {
+    setOutcomeOf(learnerId);
+    setAdded(null);
+    setError(null);
+    setEmptyError(false);
+  }
+  useLayoutEffect(() => {
+    learnerRef.current = learnerId;
+  }, [learnerId]);
   // A preview belongs to the learner and the text it was planned for; switching
   // learner or changing the text hides it, so Import never saves rows from older text.
   const shown = preview !== null && preview.learnerId === learnerId && preview.text === text ? preview : null;
@@ -204,13 +217,15 @@ export function ImportPage() {
     try {
       const source = sourceChoice === 'Other' ? sourceName : sourceChoice;
       const result = await saveImport(learnerId, chosen, source);
+      refresh();
       setPreview(null);
       setIncluded(new Set());
+      if (learnerRef.current !== learnerId) return;
       // The words are saved; leaving them in the box invites a second import.
       setText('');
       setAdded(result.added);
-      refresh();
     } catch (err) {
+      if (learnerRef.current !== learnerId) return;
       setError(`Could not import the words: ${errorText(err)}. No words were added.`);
     } finally {
       setBusy(null);

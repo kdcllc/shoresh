@@ -112,6 +112,8 @@
 }
 
 .seed-status {
+  /* Clear of the toast at the top on phones when this gets focus. */
+  scroll-margin-block-start: calc(env(safe-area-inset-top) + 6rem);
   inline-size: fit-content;
   margin-block-start: var(--space-2);
 }

@@ -1,10 +1,11 @@
 // The learner's word list: what is due, search (niqqud and final letters ignored), the list.
 
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { EmptyState } from '../../components/EmptyState';
 import { HebrewText } from '../../components/HebrewText';
 import { Icon } from '../../components/Icon';
+import { useRecount } from '../../components/useRecount';
 import { countDueReviews, listWords, searchWords } from '../../data/db';
 import { formatRoot } from '../../domain/roots';
 import type { Word } from '../../domain/types';
@@ -76,18 +77,14 @@ export function WordsPage() {
   const { learner, version } = useAppState();
   const [query, changeQuery] = useSearchQuery();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [shownAgain, setShownAgain] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
+  const searchFieldRef = useRef<HTMLDivElement>(null);
+  // Where the search field was on the screen just before new counts arrived (only when scrolled).
+  const fieldTopBefore = useRef<number | null>(null);
   const learnerId = learner?.id;
-
-  // An installed app often comes back hours later without a reload: count what is due again.
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') setShownAgain((n) => n + 1);
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => document.removeEventListener('visibilitychange', onVisible);
-  }, []);
+  // An installed app often comes back hours later without a reload, and a card can come due
+  // while the page stays open: count what is due again.
+  const recount = useRecount();
 
   useEffect(() => {
     if (learnerId === undefined) return;
@@ -97,12 +94,27 @@ export function WordsPage() {
       listWords(learnerId),
       countDueReviews(learnerId, new Date()),
     ]).then(([words, all, due]) => {
-      if (!cancelled) setLoaded({ learnerId, words, total: all.length, due });
+      if (cancelled) return;
+      const field = searchFieldRef.current;
+      fieldTopBefore.current = field && window.scrollY > 0 ? field.getBoundingClientRect().top : null;
+      setLoaded({ learnerId, words, total: all.length, due });
     });
     return () => {
       cancelled = true;
     };
-  }, [learnerId, query, version, shownAgain]);
+  }, [learnerId, query, version, recount]);
+
+  // The due line above the list can appear, vanish or change height. A browser with scroll
+  // anchoring has already kept the words in place (the field has not moved); without it the
+  // field moved, so scroll by the same amount.
+  useLayoutEffect(() => {
+    const before = fieldTopBefore.current;
+    fieldTopBefore.current = null;
+    const field = searchFieldRef.current;
+    if (before === null || !field) return;
+    const delta = field.getBoundingClientRect().top - before;
+    if (Math.abs(delta) >= 1) window.scrollBy({ top: delta, behavior: 'instant' });
+  }, [loaded]);
 
   const ready = loaded !== null && loaded.learnerId === learnerId;
   const searching = query.trim() !== '';
@@ -160,7 +172,7 @@ export function WordsPage() {
             <p className="hint">All caught up. Nothing is due right now.</p>
           )}
 
-          <div className="field">
+          <div className="field" ref={searchFieldRef}>
             <label htmlFor="word-search">Search</label>
             <div className="search-box">
               <Icon name="search" size={20} className="search-icon" />
