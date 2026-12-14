@@ -13,8 +13,10 @@ words you know into short reading stories.
   notes. Search ignores niqqud and final-letter forms. When cards are due, the **Words**
   screen shows how many, with a **Start review** button.
 - **Import words**: add many words at once by pasting a Pealim table or search results, a
-  CSV or tab-separated file, or `hebrew - english` lines, with a preview first; nothing is
-  fetched from Pealim or Duolingo.
+  CSV or tab-separated file, or `hebrew - english` lines, with a preview first; the app
+  fetches nothing from Pealim or Duolingo. A separate script can
+  [look up English words on Pealim](docs/IMPORT.md#starting-from-english-words) and write a
+  file to import.
 - **Review**: flashcards with spaced repetition (again / hard / good / easy), Hebrew to
   English and English to Hebrew. You see how far you are in the session, each grade button
   shows when the card will come back, and a summary ends the session.

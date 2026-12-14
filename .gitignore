@@ -12,3 +12,5 @@ _kit/
 _memory/.index/
 _memory/raw/
 _memory/work/
+# Output of scripts/pealim-words.ts: Pealim content, never committed
+pealim-words*.tsv

@@ -146,6 +146,29 @@ you paste.
 
 Choose **Pealim** as the source.
 
+### Starting from English words
+
+With the source code on a computer (Node 22), a script looks English words up on Pealim and
+writes a file to import. It is a separate command-line tool; the app itself still fetches
+nothing.
+
+```bash
+npm run pealim -- book "ice cream" "to walk"
+npm run pealim -- --file my-words.txt --out pealim-words-unit3.tsv
+```
+
+A list file has one word or phrase per line; lines starting with `#` are skipped. Then open
+**Words → Import words**, choose the `.tsv` file and the source **Pealim**.
+
+- Each word gets its closest match. The script prints the other matches; add `--all` to write
+  them too and untick what you do not want in the preview.
+- `to walk` finds only verbs; `walk` prefers a noun or adjective and falls back to the verb.
+- A word that is not one of an entry's meanings is not written; the nearest results are printed.
+- Lookups run one at a time, a second apart (`--delay-ms` changes this), and stop if Pealim
+  refuses a request.
+- The file is for your own study. Do not commit or publish it: `pealim-words*.tsv` is ignored
+  by git.
+
 ## How to bring in Duolingo words
 
 Duolingo has no way to export your word list, and its terms forbid scraping, so Shoresh
@@ -194,4 +217,5 @@ with **Add word**.
   (`planImport`, `saveImport`).
 - `src/features/words/ImportPage.tsx` and `src/features/words/clipboard.ts`: the screen,
   the 1 MB file check, and turning a pasted HTML table into tab-separated text.
+- `scripts/pealim-words.ts`: the English-to-Pealim lookup script (not part of the app).
 - `tests/importFlow.test.tsx`: the end-to-end import flow.
