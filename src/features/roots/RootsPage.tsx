@@ -1,7 +1,8 @@
 // The learner's roots with word counts, a root search box, and the built-in root list.
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { EmptyState } from '../../components/EmptyState';
 import { HebrewText } from '../../components/HebrewText';
 import { listRoots } from '../../data/db';
 import { formatRoot, parseRoot } from '../../domain/roots';
@@ -25,6 +26,7 @@ export function RootsPage() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [query, setQuery] = useState('');
   const [error, setError] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (learnerId === undefined) return;
@@ -42,6 +44,7 @@ export function RootsPage() {
     const root = parseRoot(query);
     if (root === null) {
       setError(true);
+      inputRef.current?.focus();
       return;
     }
     setError(false);
@@ -58,6 +61,7 @@ export function RootsPage() {
         <label htmlFor="root-search-input">Find a root</label>
         <div className="inline-form">
           <input
+            ref={inputRef}
             id="root-search-input"
             type="search"
             lang="he"
@@ -67,16 +71,18 @@ export function RootsPage() {
               setQuery(e.target.value);
               setError(false);
             }}
-            aria-describedby="root-search-help"
+            aria-describedby={error ? 'root-search-help root-search-error' : 'root-search-help'}
             aria-invalid={error}
           />
-          <button type="submit">Go</button>
+          <button type="submit" className="button primary">
+            Find root
+          </button>
         </div>
         <p id="root-search-help" className="root-help">
           Type 3 or 4 Hebrew letters, with or without dots, dashes or niqqud.
         </p>
         {error && (
-          <p className="error" role="alert">
+          <p id="root-search-error" className="error" role="alert">
             That is not a Hebrew root
           </p>
         )}
@@ -86,11 +92,18 @@ export function RootsPage() {
       {!ready ? (
         <p role="status">Loading…</p>
       ) : loaded.roots.length === 0 ? (
-        <p className="empty">No roots yet. Give a word a root and it shows here.</p>
+        <EmptyState
+          title="No roots yet. Give a word a root and it shows here."
+          actions={
+            <Link to="/words/new" className="button primary">
+              Add word
+            </Link>
+          }
+        />
       ) : (
-        <ul className="root-list" aria-label="Your roots">
+        <ul className="root-grid" aria-label="Your roots">
           {loaded.roots.map(({ root, count }) => (
-            <li key={root} className="root-item">
+            <li key={root} className="root-item card">
               <Link to={`/roots/${root}`} className="root-link">
                 <HebrewText text={formatRoot(root)} className="root-letters" />
                 <span className="root-count">{countLabel(count)}</span>
@@ -103,9 +116,9 @@ export function RootsPage() {
       <section className="root-families" aria-labelledby="root-list-heading">
         <h2 id="root-list-heading">Root list</h2>
         <p className="root-help">Built-in root families. Open one to see its words and add them to yours.</p>
-        <ul className="root-list" aria-label="Root list">
+        <ul className="root-grid" aria-label="Root list">
           {ROOT_FAMILIES.map((family) => (
-            <li key={family.root} className="root-item">
+            <li key={family.root} className="root-item card">
               <Link to={`/roots/${family.root}`} className="root-link">
                 <HebrewText text={formatRoot(family.root)} className="root-letters" />
                 <span className="root-meaning">{family.meaning}</span>

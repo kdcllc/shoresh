@@ -1,9 +1,11 @@
 // One root (`/roots/:root`, any form `parseRoot` accepts): the learner's words with it,
 // the built-in family when the root is in the seed list, and a Pealim search link.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
+import { Icon } from '../../components/Icon';
+import { useToast } from '../../components/Toast';
 import { addWord, listWords, wordsByRoot } from '../../data/db';
 import { toSearchKey } from '../../domain/hebrew';
 import { BINYANIM, formatRoot, parseRoot, pealimSearchUrl } from '../../domain/roots';
@@ -103,18 +105,38 @@ export function RootPage() {
   const root = parseRoot(param);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [reload, setReload] = useState(0);
-  const [adding, setAdding] = useState<string | null>(null);
+  const [adding, setAdding] = useState<number | null>(null);
+  const [addFailed, setAddFailed] = useState<number | null>(null);
+  const toast = useToast();
+  const statusRefs = useRef(new Map<number, HTMLElement>());
+  const [focusAfter, setFocusAfter] = useState<number | null>(null);
+  const focusDone = useRef(true);
 
   useEffect(() => {
     if (learnerId === undefined || root === null) return;
     let cancelled = false;
     void Promise.all([wordsByRoot(learnerId, root), listWords(learnerId)]).then(([mine, all]) => {
-      if (!cancelled) setLoaded({ learnerId, root, mine, keys: new Set(all.map((w) => w.searchKey)) });
+      if (!cancelled)
+        setLoaded({
+          learnerId,
+          root,
+          mine,
+          keys: new Set(all.map((w) => w.searchKey)),
+        });
     });
     return () => {
       cancelled = true;
     };
   }, [learnerId, root, version, reload]);
+
+  const family = root === null ? undefined : findFamily(root);
+  useEffect(() => {
+    if (focusAfter === null || focusDone.current || loaded === null) return;
+    const hebrew = family?.words[focusAfter]?.hebrew ?? '';
+    if (!loaded.keys.has(toSearchKey(hebrew))) return;
+    statusRefs.current.get(focusAfter)?.focus();
+    focusDone.current = true;
+  }, [focusAfter, loaded, family]);
 
   if (root === null) {
     return (
@@ -130,15 +152,24 @@ export function RootPage() {
     );
   }
 
-  const family = findFamily(root);
   const ready = loaded !== null && loaded.learnerId === learnerId && loaded.root === root;
 
-  async function onAdd(word: SeedWord, validRoot: string) {
+  async function onAdd(word: SeedWord, index: number, validRoot: string) {
     if (learnerId === undefined || adding !== null) return;
-    setAdding(word.hebrew);
+    setAdding(index);
+    setAddFailed(null);
     try {
       await addWord(learnerId, seedInput(word, validRoot));
+      focusDone.current = false;
+      setFocusAfter(index);
+      toast.show(
+        <>
+          Added <HebrewText text={word.hebrew} />
+        </>,
+      );
       setReload((n) => n + 1);
+    } catch {
+      setAddFailed(index);
     } finally {
       setAdding(null);
     }
@@ -146,9 +177,10 @@ export function RootPage() {
 
   return (
     <section className="root-page">
-      <p>
-        <Link to="/roots">All roots</Link>
-      </p>
+      <Link to="/roots" className="back-link">
+        <Icon name="back" size={20} />
+        All roots
+      </Link>
       <div className="root-head">
         <h1 className="root-kicker">Root</h1>
         <HebrewText as="h2" text={formatRoot(root)} className="root-title" />
@@ -156,9 +188,19 @@ export function RootPage() {
       </div>
 
       <p>
-        <a href={pealimSearchUrl(root)} target="_blank" rel="noopener noreferrer">
+        <a
+          href={pealimSearchUrl(root)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="button"
+          aria-describedby="pealim-new-tab"
+        >
           Look up on Pealim
+          <Icon name="external" size={18} />
         </a>
+        <span id="pealim-new-tab" className="visually-hidden">
+          Opens in a new tab
+        </span>
       </p>
 
       <section aria-labelledby="your-words-heading">
@@ -191,27 +233,44 @@ export function RootPage() {
             {family.words.map((word, i) => {
               const learned = ready && loaded.keys.has(toSearchKey(word.hebrew));
               return (
-                <li key={i} className="seed-item">
+                <li key={i} className="seed-item card">
                   <div className="seed-head">
                     <HebrewText text={word.hebrew} className="seed-hebrew" />
                     <span className="word-translit">{word.transliteration}</span>
                     <span className="seed-english">{word.english}</span>
                   </div>
-                  <SeedWordDetails word={word} />
-                  {learned ? (
-                    <span className="badge seed-learned">Learned</span>
-                  ) : (
-                    ready && (
-                      <button
-                        type="button"
-                        className="seed-add"
-                        disabled={adding !== null}
-                        onClick={() => void onAdd(word, root)}
-                      >
-                        Add to my words
-                      </button>
-                    )
+                  <div
+                    className="seed-status"
+                    tabIndex={-1}
+                    ref={(el) => {
+                      if (el) statusRefs.current.set(i, el);
+                      else statusRefs.current.delete(i);
+                    }}
+                  >
+                    {learned ? (
+                      <span className="badge seed-learned">Learned</span>
+                    ) : (
+                      ready && (
+                        <button
+                          type="button"
+                          className="button seed-add"
+                          disabled={adding !== null}
+                          onClick={() => void onAdd(word, i, root)}
+                        >
+                          {adding === i ? 'Adding…' : 'Add to my words'}
+                        </button>
+                      )
+                    )}
+                  </div>
+                  {addFailed === i && (
+                    <p className="error" role="alert">
+                      Could not add this word. Try again.
+                    </p>
                   )}
+                  <details>
+                    <summary>Details</summary>
+                    <SeedWordDetails word={word} />
+                  </details>
                 </li>
               );
             })}
