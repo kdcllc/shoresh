@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, queryAllByRole, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App';
+import appSource from '../src/App.tsx?raw';
 import { addLearner, addWord, db, ensureDefaultLearner, saveStory, setSetting } from '../src/data/db';
 import type { Story, WordInput } from '../src/domain/types';
 
@@ -29,6 +30,8 @@ interface Ctx {
 
 interface Route {
   name: string;
+  /** The path as written in the route table of src/App.tsx (buildRoutes). */
+  pattern: string;
   path: (ctx: Ctx) => string;
   /** Waits until the screen shows its real content for `mode`. */
   ready: (mode: Mode) => Promise<void>;
@@ -43,6 +46,7 @@ const either = (seeded: () => Promise<unknown>, empty: () => Promise<unknown>) =
 const ROUTES: Route[] = [
   {
     name: '/',
+    pattern: '/',
     path: () => '/',
     ready: either(
       () => screen.findByText('3 words'),
@@ -52,6 +56,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/words/new',
+    pattern: '/words/new',
     path: () => '/words/new',
     ready: async () => {
       await screen.findByRole('textbox', { name: 'Hebrew' });
@@ -60,6 +65,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/words/import',
+    pattern: '/words/import',
     path: () => '/words/import',
     ready: async () => {
       await screen.findByRole('textbox', { name: 'Paste words' });
@@ -68,6 +74,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/words/:id',
+    pattern: '/words/:id',
     path: (ctx) => `/words/${ctx.wordId}`,
     ready: either(
       async () => {
@@ -79,6 +86,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/review',
+    pattern: '/review',
     path: () => '/review',
     ready: either(
       async () => {
@@ -93,6 +101,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/roots',
+    pattern: '/roots',
     path: () => '/roots',
     ready: either(
       () => screen.findByRole('list', { name: 'Your roots' }),
@@ -102,6 +111,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/roots/:root',
+    pattern: '/roots/:root',
     path: () => ROOT_URL,
     ready: either(
       async () => {
@@ -117,6 +127,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/stories (Build)',
+    pattern: '/stories',
     path: () => '/stories',
     ready: either(
       () => screen.findByText('(3 selected)'),
@@ -126,6 +137,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/stories?tab=ai',
+    pattern: '/stories',
     path: () => '/stories?tab=ai',
     ready: async (mode) => {
       await screen.findByRole('heading', { level: 2, name: 'Use an AI chat' });
@@ -136,6 +148,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/stories?tab=saved',
+    pattern: '/stories',
     path: () => '/stories?tab=saved',
     ready: either(
       () => screen.findByRole('list', { name: 'Saved stories' }),
@@ -145,6 +158,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '/settings',
+    pattern: '/settings',
     path: () => '/settings',
     ready: async (mode) => {
       await screen.findByRole('heading', { level: 2, name: 'Learners' });
@@ -154,6 +168,7 @@ const ROUTES: Route[] = [
   },
   {
     name: '* (not found)',
+    pattern: '*',
     path: () => '/no/such/page',
     ready: async () => {
       await screen.findByText('There is nothing at this address.');
@@ -161,6 +176,12 @@ const ROUTES: Route[] = [
     hebrew: () => false,
   },
 ];
+
+const routeNamed = (name: string): Route => {
+  const found = ROUTES.find((r) => r.name === name);
+  if (!found) throw new Error(`no route named "${name}" in ROUTES`);
+  return found;
+};
 
 function input(hebrew: string, english: string, overrides: Partial<WordInput> = {}): WordInput {
   return { hebrew, english, partOfSpeech: 'noun', tags: [], ...overrides };
@@ -253,11 +274,22 @@ function namedElements(): Set<Element> {
   return named;
 }
 
+/** Input types with no ARIA role, which the role queries above cannot see. */
+const ROLELESS_INPUT_TYPES = new Set(['file', 'password', 'date', 'time', 'datetime-local', 'month', 'week', 'color']);
+
 function hasName(el: Element, named: Set<Element>): boolean {
   if (named.has(el)) return true;
-  // A file input has no ARIA role for the queries above: read its label by hand.
-  if (el instanceof HTMLInputElement && el.type === 'file') {
-    return (el.getAttribute('aria-label') ?? '').trim() !== '' || Array.from(el.labels ?? []).some((l) => (l.textContent ?? '').trim() !== '');
+  // An input with no ARIA role (file, password, date...) has no match above: read its name by hand.
+  if (el instanceof HTMLInputElement && ROLELESS_INPUT_TYPES.has(el.type)) {
+    const byIds = (el.getAttribute('aria-labelledby') ?? '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((id) => document.getElementById(id)?.textContent ?? '');
+    return (
+      (el.getAttribute('aria-label') ?? '').trim() !== '' ||
+      byIds.some((t) => t.trim() !== '') ||
+      Array.from(el.labels ?? []).some((l) => (l.textContent ?? '').trim() !== '')
+    );
   }
   return false;
 }
@@ -353,9 +385,64 @@ describe('the checks have something to check', () => {
   it('finds aria references (tabs and their panels) on a seeded Stories screen', async () => {
     await seed();
     render(<App router="memory" initialPath="/stories" />);
-    await ROUTES[7]?.ready('seeded');
+    await routeNamed('/stories (Build)').ready('seeded');
     const refs = referenceProblems();
     expect(refs.checked).toBeGreaterThanOrEqual(6);
     expect(refs.problems).toEqual([]);
+  });
+});
+
+describe('the name check reads inputs that have no ARIA role', () => {
+  const problemsFor = (html: string) => {
+    document.body.innerHTML = html;
+    return nameProblems();
+  };
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+
+  it.each(['password', 'date'])('accepts a %s input named by a label, aria-label or aria-labelledby', (type) => {
+    const r = problemsFor(
+      `<label for="a">Secret</label><input id="a" type="${type}">` +
+        `<label>Wrapped <input type="${type}"></label>` +
+        `<input type="${type}" aria-label="Direct">` +
+        `<span id="n">By id</span><input type="${type}" aria-labelledby="n">`,
+    );
+    expect(r.problems).toEqual([]);
+    expect(r.checked).toBe(4);
+  });
+
+  it.each(['password', 'date'])('reports an unlabelled %s input, and one whose label is blank', (type) => {
+    const r = problemsFor(`<input id="p" class="bare" type="${type}"><label for="q"> </label><input id="q" type="${type}">`);
+    expect(r.problems).toEqual([`<input#p.bare> has no accessible name`, `<input#q> has no accessible name`]);
+  });
+});
+
+describe('the route list matches the route table of src/App.tsx', () => {
+  /** Paths of page('/x', ...) and plain { path: '/x' } routes, in any quotes; a path that is not a literal gives its expression, so it is reported too. */
+  const pathsIn = (source: string) =>
+    Array.from(source.matchAll(/(?:\bpage\(|\bpath["']?\s*:(?!\s*string\b))\s*(?:(["'`])(.*?)\1|([^\s,)}]+))/g), (m) => m[2] ?? m[3] ?? '');
+  const tablePaths = pathsIn(appSource);
+
+  it('reads a path however the table writes it', () => {
+    const table = ["page('/a', 'A', <A />),", 'page("/b", "B", <B />),', 'page(`/c`, "C", <C />),', "page(\n  '/d',", "{ path: '/e', element: <E /> },", '{ "path": "/f" },', 'page(G_PATH, "G", <G />),'];
+    expect(pathsIn(table.join('\n'))).toEqual(['/a', '/b', '/c', '/d', '/e', '/f', 'G_PATH']);
+    expect(pathsIn('const page = (path: string, title: string) => ({ path, title });')).toEqual([]);
+  });
+
+  it('reads the table (a positive control)', () => {
+    expect(tablePaths.length).toBeGreaterThanOrEqual(10);
+    expect(tablePaths).toContain('/words/:id');
+  });
+
+  it('has a route for every path in the table, and none for a path the table lacks', () => {
+    const listed = new Set(ROUTES.map((r) => r.pattern));
+    expect(tablePaths.filter((p) => !listed.has(p)).map((p) => `${p} is in src/App.tsx but not in ROUTES`)).toEqual([]);
+    expect([...listed].filter((p) => !tablePaths.includes(p)).map((p) => `${p} is in ROUTES but not in src/App.tsx`)).toEqual([]);
+  });
+
+  it('looks a route up by name, and fails loudly on an unknown one', () => {
+    expect(routeNamed('/stories (Build)').pattern).toBe('/stories');
+    expect(() => routeNamed('/nope')).toThrow('no route named "/nope"');
   });
 });

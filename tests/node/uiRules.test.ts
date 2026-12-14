@@ -175,6 +175,9 @@ const PHYSICAL_PROP =
 /** `left` or `right` as a whole word in a value, outside strings, url() and names such as var(--pad-left). */
 const hasPhysicalValue = (value: string) => /(?<![\w-])(?:left|right)(?![\w-])/i.test(withoutUrls(value).replace(/"[^"]*"|'[^']*'/g, '""'));
 
+/** Shorthands whose four values run top, right, bottom, left: a different second and fourth value is a physical left/right. */
+const FOUR_SIDE_PROPS = new Set(['margin', 'padding', 'inset', 'border-width', 'border-style', 'border-color', 'scroll-margin', 'scroll-padding']);
+
 function physicalProblems(file: string, decls: Decl[]): Problem[] {
   return decls.flatMap((d) => {
     if (PHYSICAL_PROP.test(d.prop)) {
@@ -182,6 +185,12 @@ function physicalProblems(file: string, decls: Decl[]): Problem[] {
     }
     if (hasPhysicalValue(d.value)) {
       return [{ file, line: d.line, message: `physical value "${d.prop}: ${d.value}"; use start or end` }];
+    }
+    if (FOUR_SIDE_PROPS.has(d.prop)) {
+      const sides = splitSpaces(d.value);
+      if (sides.length === 4 && (sides[1] as string).toLowerCase() !== (sides[3] as string).toLowerCase()) {
+        return [{ file, line: d.line, message: `physical value "${d.prop}: ${d.value}"; the right (${sides[1]}) and left (${sides[3]}) differ, so use the logical longhands` }];
+      }
     }
     return [];
   });
@@ -234,8 +243,8 @@ function minWidthPx(prelude: string): number {
     ...queries.map((query) => {
       if (/^\s*not\b|\bor\b/i.test(query)) return 0;
       const found = Array.from(
-        query.matchAll(/(?:min-width\s*:|\bwidth\s*>=?)\s*(-?[\d.]+)(rem|em|px)/gi),
-        (m) => Number(m[1]) * (m[2]?.toLowerCase() === 'px' ? 1 : REM),
+        query.matchAll(/(?:min-width\s*:|\bwidth\s*>=?)\s*(-?[\d.]+)(rem|em|px)|(-?[\d.]+)(rem|em|px)\s*<=?\s*width\b/gi),
+        (m) => Number(m[1] ?? m[3]) * ((m[2] ?? m[4])?.toLowerCase() === 'px' ? 1 : REM),
       );
       return Math.max(0, ...found);
     }),
@@ -289,7 +298,7 @@ const UNIT_PX: Record<string, number> = {
   '': 1,
 };
 
-const KEYWORDS = new Set(['auto', 'none', 'fit-content', 'min-content', 'max-content', 'stretch', 'initial', 'inherit', 'unset', 'revert', 'normal']);
+const KEYWORDS = new Set(['auto', 'none', 'content', '-webkit-fill-available', '-moz-available', 'fit-content', 'min-content', 'max-content', 'stretch', 'initial', 'inherit', 'unset', 'revert', 'normal']);
 
 class Unevaluable extends Error {}
 
@@ -541,6 +550,16 @@ function bannedCallProblems(file: string, source: string): Problem[] {
   const sf = parseTs(file, source);
   const problems: Problem[] = [];
   const BANNED = new Set(['confirm', 'alert']);
+  const isGlobal = (e: ts.Node | undefined) => !!e && ts.isIdentifier(e) && ['window', 'globalThis'].includes(e.text);
+  /** `const { confirm } = window`: the pattern's declaration reads from the global object. */
+  const fromGlobal = (decl: ts.Node) => (ts.isVariableDeclaration(decl) || ts.isParameter(decl)) && isGlobal(decl.initializer);
+  const bindingKey = (el: ts.BindingElement) => keyText(el.propertyName ?? el.name);
+  const keyText = (name: ts.Node) => (ts.isIdentifier(name) || ts.isStringLiteralLike(name) ? name.text : '');
+  /** `({ confirm } = window)`: an object literal on the left of an assignment from the global object. */
+  const isAssignedFromGlobal = (el: ts.Node) => {
+    const lit = el.parent;
+    return ts.isObjectLiteralExpression(lit) && ts.isBinaryExpression(lit.parent) && lit.parent.left === lit && isGlobal(lit.parent.right);
+  };
   visit(sf, (n) => {
     const at = (node: ts.Node) => lineOf(sf, node.getStart(sf));
     if (ts.isPropertyAccessExpression(n) && ts.isIdentifier(n.expression) && ['window', 'globalThis'].includes(n.expression.text) && BANNED.has(n.name.text)) {
@@ -549,8 +568,16 @@ function bannedCallProblems(file: string, source: string): Problem[] {
       problems.push({ file, line: at(n), message: `window["${n.argumentExpression.text}"]; use the in-app dialog (ConfirmDialog)` });
     } else if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && BANNED.has(n.expression.text)) {
       problems.push({ file, line: at(n), message: `${n.expression.text}(); use the in-app dialog (ConfirmDialog)` });
+    } else if (ts.isBindingElement(n) && ts.isObjectBindingPattern(n.parent) && fromGlobal(n.parent.parent) && BANNED.has(bindingKey(n))) {
+      problems.push({ file, line: at(n), message: `{ ${bindingKey(n)} } taken from the global object; use the in-app dialog (ConfirmDialog)` });
+    } else if (ts.isShorthandPropertyAssignment(n) && BANNED.has(n.name.text) && isAssignedFromGlobal(n)) {
+      problems.push({ file, line: at(n), message: `{ ${n.name.text} } taken from the global object; use the in-app dialog (ConfirmDialog)` });
+    } else if (ts.isPropertyAssignment(n) && BANNED.has(keyText(n.name)) && isAssignedFromGlobal(n)) {
+      problems.push({ file, line: at(n), message: `{ ${keyText(n.name)} } taken from the global object; use the in-app dialog (ConfirmDialog)` });
     } else if (ts.isIdentifier(n) && /^autofocus$/i.test(n.text)) {
       problems.push({ file, line: at(n), message: `${n.text}; move focus on purpose, after a user action` });
+    } else if (ts.isStringLiteralLike(n) && ts.isPropertyAssignment(n.parent) && n.parent.name === n && /^autofocus$/i.test(n.text)) {
+      problems.push({ file, line: at(n), message: `"${n.text}"; move focus on purpose, after a user action` });
     }
   });
   return problems;
@@ -906,6 +933,97 @@ describe('rule fixtures', () => {
       'onConfirm(); const p = { confirmLabel: "ok" };', // 8
     ].join('\n');
     expect(format(bannedCallProblems('src/A.tsx', ts1)).map((m) => m.split(':').slice(0, 2).join(':'))).toEqual(['src/A.tsx:2', 'src/A.tsx:3', 'src/A.tsx:4', 'src/A.tsx:5', 'src/A.tsx:6']);
+  });
+
+  it('dialogs taken apart: flags const { confirm } = window, a renamed one, globalThis and an assignment; accepts other keys and other objects', () => {
+    const src = [
+      'const { confirm } = window;', // 1
+      'const { alert } = window;', // 2
+      'const { confirm: ask } = window;', // 3
+      'const { "alert": tell } = globalThis;', // 4
+      '({ confirm } = window);', // 5
+      '({ confirm: ask } = window);', // 6
+      'const { confirm: c2, alert: a2, innerWidth } = window;', // 7 (two)
+      'const { innerWidth } = window;', // 8
+      'const { confirm: ok } = dialogs;', // 9
+      'const { confirm } = props;', // 10
+      '// const { confirm } = window;', // 11
+      'const s = "const { confirm } = window";', // 12
+    ].join('\n');
+    expect(format(bannedCallProblems('src/A.tsx', src)).map((m) => m.split(':').slice(0, 2).join(':'))).toEqual([
+      'src/A.tsx:1',
+      'src/A.tsx:2',
+      'src/A.tsx:3',
+      'src/A.tsx:4',
+      'src/A.tsx:5',
+      'src/A.tsx:6',
+      'src/A.tsx:7',
+      'src/A.tsx:7',
+    ]);
+  });
+
+  it('autoFocus in an object: flags a quoted key, also in a JSX spread, and the unquoted key still; accepts a value or look-alike', () => {
+    const src = [
+      'const a = <input {...{ "autoFocus": true }} />;', // 1
+      "const b = <input {...{ 'autoFocus': true }} />;", // 2
+      'const c = <input {...{ autoFocus: true }} />;', // 3
+      'const d = <input {...{ autoFocusLater: true }} />;', // 4
+      'const e = { label: "autoFocus" };', // 5
+      'const f = { "label": 1 };', // 6
+    ].join('\n');
+    expect(format(bannedCallProblems('src/A.tsx', src))).toEqual([
+      'src/A.tsx:1: "autoFocus"; move focus on purpose, after a user action',
+      'src/A.tsx:2: "autoFocus"; move focus on purpose, after a user action',
+      'src/A.tsx:3: autoFocus; move focus on purpose, after a user action',
+    ]);
+  });
+
+  it('physical four-value shorthands: flags a second and fourth value that differ, accepts equal ones, other counts and longhands', () => {
+    const props = ['margin', 'padding', 'inset', 'border-width', 'border-style', 'border-color', 'scroll-margin', 'scroll-padding'];
+    const bad = props.map((p, i) => `.a${i} { ${p}: 0 1rem 0 2rem; }`).join('\n');
+    expect(format(physicalProblems('f.css', decls(bad)))).toEqual(
+      props.map((p, i) => `f.css:${i + 1}: physical value "${p}: 0 1rem 0 2rem"; the right (1rem) and left (2rem) differ, so use the logical longhands`),
+    );
+    const good = [
+      '.a { margin: 0 1rem 0 1rem; }',
+      '.b { padding: 1px 2px 3px 2px; }',
+      '.c { margin: 0 1rem; }',
+      '.d { margin: 1px 2px 3px; }',
+      '.e { margin: 1rem; }',
+      '.f { inset: 0 var(--a) 0 var(--a); }',
+      '.g { margin: 0 calc(1rem + 2px) 0 calc(1rem + 2px) !important; }',
+      '.h { border-style: solid dashed solid dashed; }',
+      '.i { margin-block: 0 1rem; margin-inline: 1rem 2rem; }',
+      '.j { margin: 0 1REM 0 1rem; }',
+    ].join('\n');
+    expect(format(physicalProblems('f.css', decls(good)))).toEqual([]);
+  });
+
+  it('physical four-value shorthands: a function or var() counts as one value, and a differing pair inside them is reported', () => {
+    const css = '.a { margin: 0 var(--x) 0 var(--y); }\n.b { padding: 0 calc(1rem + 2px) 0 calc(1rem + 3px); }';
+    expect(format(physicalProblems('f.css', decls(css))).map((m) => m.split(':').slice(0, 2).join(':'))).toEqual(['f.css:1', 'f.css:2']);
+  });
+
+  it('narrow keywords: accepts flex-basis content, -webkit-fill-available and -moz-available; still flags a wide length next to them', () => {
+    const css = [
+      '.a { flex-basis: content; }', // 1
+      '.b { width: -webkit-fill-available; }', // 2
+      '.c { flex: 1 1 content; }', // 3
+      '.d { inline-size: -moz-available; }', // 4
+      '.e { flex-basis: 30rem; }', // 5
+    ].join('\n');
+    expect(format(narrowSizeProblems('f.css', decls(css), none).problems).map((m) => m.split(':').slice(0, 2).join(':'))).toEqual(['f.css:5']);
+  });
+
+  it('media ranges: (40rem <= width) is a wide-screen block like (width >= 40rem); a narrow lower bound still applies', () => {
+    expect(minWidthPx('@media (40rem <= width)')).toBe(640);
+    expect(minWidthPx('@media (40rem < width)')).toBe(640);
+    expect(minWidthPx('@media (640px <= width <= 60rem)')).toBe(640);
+    expect(minWidthPx('@media (width >= 40rem)')).toBe(640);
+    expect(minWidthPx('@media (20rem <= width)')).toBe(320);
+    expect(minWidthPx('@media (width <= 40rem)')).toBe(0);
+    const css = '@media (40rem <= width) { .a { width: 30rem; } }\n@media (width <= 40rem) { .b { width: 30rem; } }\n@media (20rem <= width) { .c { width: 30rem; } }';
+    expect(format(narrowSizeProblems('f.css', decls(css), none).problems).map((m) => m.split(':').slice(0, 2).join(':'))).toEqual(['f.css:2', 'f.css:3']);
   });
 
   it('stylesheet imports: resolves ./x.css relative to the importing file', () => {
