@@ -360,6 +360,27 @@ a {
   background: var(--sunken);
 }
 
+/* The five labels need about 18rem of width. A screen is that narrow in rem only when the text size
+   is raised on a small phone (media queries use the browser's default size; a 320px phone is 20rem
+   at the default size): the bar then takes two rows (three and two) and reserves their height. */
+@media (max-width: 19rem) {
+  :root {
+    --nav-height: 7rem;
+  }
+
+  .main-nav ul {
+    flex-wrap: wrap;
+  }
+
+  .main-nav li {
+    flex: 1 1 30%;
+  }
+
+  .main-nav a {
+    min-block-size: 3.5rem;
+  }
+}
+
 @media (min-width: 48rem) {
   /* Wide screens: a normal in-flow bar, icon beside label. */
   .main-nav {
@@ -592,13 +613,19 @@ input[type='file'] {
     transform var(--motion) ease;
 }
 
+/* A disabled picker looks like a disabled button, and its button ignores hover and press. */
+input[type='file']:disabled::file-selector-button {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 @media (hover: hover) {
-  input[type='file']:hover::file-selector-button {
+  input[type='file']:hover:not(:disabled)::file-selector-button {
     background-color: var(--accent-soft);
   }
 }
 
-input[type='file']:active::file-selector-button {
+input[type='file']:active:not(:disabled)::file-selector-button {
   background-color: var(--sunken);
   transform: translateY(1px);
 }
@@ -622,10 +649,28 @@ input[type='search']::-webkit-search-cancel-button {
   }
 }
 
+/* WebKit draws the clear button whenever the box has text and Chrome only on focus or hover;
+   the Words box hides it (opacity: 0: WebKit ignores visibility on it) unless focused or hovered,
+   so Chrome and WebKit agree. */
+.search-box input[type='search']:not(:hover, :focus)::-webkit-search-cancel-button {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* A Hebrew query turns the box right to left and puts the clear button where the search icon is:
-   the icon gives way as soon as there is text to clear. */
-.search-box:has(input:not(:placeholder-shown)) .search-icon {
-  visibility: hidden;
+   the icon gives way only while that button is drawn. A browser without the pseudo-element keeps it. */
+@supports selector(input::-webkit-search-cancel-button) {
+  .search-box:has(input:not(:placeholder-shown):is(:hover, :focus)) .search-icon {
+    visibility: hidden;
+  }
+}
+
+/* Forced colours replace the mask's background: keep the cross visible. */
+@media (forced-colors: active) {
+  input[type='search']::-webkit-search-cancel-button {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
 }
 
 textarea {

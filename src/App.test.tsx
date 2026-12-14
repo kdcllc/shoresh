@@ -362,6 +362,8 @@ describe('scroll position on Back', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
     window.ResizeObserver = original;
     // @ts-expect-error remove the test override so jsdom's own value shows again
     delete window.scrollY;
@@ -433,5 +435,107 @@ describe('scroll position on Back', () => {
     });
     expect(screen.getByRole('heading', { name: 'Other page' })).toBeInTheDocument();
     expect(y).toBe(500);
+  });
+
+  /** Visit the first page, scroll it to `top`, go to the other page, and return to the first one with an empty page. */
+  async function leaveAndGoBack(router: ReturnType<typeof setup>, top: number) {
+    const user = userEvent.setup();
+    await waitLoaded();
+    scrollPageTo(top);
+    await user.click(screen.getByRole('link', { name: 'Go elsewhere' }));
+    expect(await screen.findByRole('heading', { name: 'Other page' })).toBeInTheDocument();
+    maxY = 0;
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    expect(screen.getByRole('link', { name: 'Go elsewhere' })).toBeInTheDocument();
+  }
+
+  it('gives up after 4 seconds', async () => {
+    const router = setup();
+    await waitLoaded();
+    scrollPageTo(300);
+    await act(async () => {
+      await router.navigate('/other');
+    });
+    maxY = 0;
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    const calls = () => vi.mocked(window.scrollTo).mock.calls.length;
+    act(() => {
+      vi.advanceTimersByTime(3999);
+    });
+    const before = calls();
+    act(() => grow()); // still restoring: it tries again
+    expect(calls()).toBe(before + 1);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    maxY = 3000;
+    act(() => grow()); // gave up: the page growing no longer scrolls
+    expect(calls()).toBe(before + 1);
+    expect(y).toBe(0);
+  });
+
+  it('restores only on Back and Forward, not on a link click', async () => {
+    // The router makes location keys with Math.random. One fixed value gives the other page the same key on
+    // every visit, so its saved position is found after a link click too: only the POP check stops the restore.
+    vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const user = userEvent.setup();
+    const router = setup();
+    await waitLoaded();
+    await user.click(screen.getByRole('link', { name: 'Go elsewhere' }));
+    expect(await screen.findByRole('heading', { name: 'Other page' })).toBeInTheDocument();
+    const key = router.state.location.key;
+    scrollPageTo(500);
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    vi.mocked(window.scrollTo).mockClear();
+    await user.click(screen.getByRole('link', { name: 'Go elsewhere' }));
+    expect(await screen.findByRole('heading', { name: 'Other page' })).toBeInTheDocument();
+    expect(router.state.location.key).toBe(key);
+    expect(window.scrollTo).not.toHaveBeenCalledWith({ top: 500, behavior: 'instant' });
+    // Forward to the same page does restore.
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    await act(async () => {
+      await router.navigate(1);
+    });
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 500, behavior: 'instant' });
+  });
+
+  it('does not save a position while a restore is running', async () => {
+    const router = setup();
+    await leaveAndGoBack(router, 300);
+    // The router scrolled to the top of the still empty page: that scroll event is not the learner's position.
+    scrollPageTo(0);
+    maxY = 3000;
+    act(() => grow());
+    expect(y).toBe(300);
+    await act(async () => {
+      await router.navigate(1);
+    });
+    expect(screen.getByRole('heading', { name: 'Other page' })).toBeInTheDocument();
+    maxY = 0;
+    await act(async () => {
+      await router.navigate(-1);
+    });
+    maxY = 3000;
+    act(() => grow());
+    expect(y).toBe(300);
+  });
+
+  it('moves focus to main without scrolling', async () => {
+    const user = userEvent.setup();
+    setup();
+    await waitLoaded();
+    const focus = vi.spyOn(screen.getByRole('main'), 'focus');
+    await user.click(screen.getByRole('link', { name: 'Go elsewhere' }));
+    expect(await screen.findByRole('heading', { name: 'Other page' })).toBeInTheDocument();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
   });
 });

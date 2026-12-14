@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import { Icon, type IconName } from './Icon';
 import { ProgressBar } from './ProgressBar';
 import { TabPanel, Tabs } from './Tabs';
 import { ToastProvider, useToast } from './Toast';
+import { useRecount } from './useRecount';
 
 afterEach(() => {
   vi.useRealTimers();
@@ -294,6 +295,337 @@ describe('ToastProvider', () => {
     render(<Shower />);
     expect(() => fireEvent.click(screen.getByRole('button', { name: 'Show Saved' }))).not.toThrow();
     expect(screen.queryByText('Saved')).toBeNull();
+  });
+});
+
+describe('ToastProvider focus and holding', () => {
+  function Shower({ text = 'Saved' }: { text?: string }) {
+    const { show } = useToast();
+    return (
+      <button type="button" onClick={() => show(text)}>
+        Show {text}
+      </button>
+    );
+  }
+
+  it('returns focus to the element it came from when the toast is dismissed', async () => {
+    const user = userEvent.setup();
+    render(
+      <ToastProvider>
+        <main id="main" tabIndex={-1} />
+        <Shower />
+      </ToastProvider>,
+    );
+    const opener = screen.getByRole('button', { name: 'Show Saved' });
+    await user.click(opener);
+    await user.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(opener).toHaveFocus();
+  });
+
+  it('moves focus to #main when the element it came from is gone', () => {
+    const outside = document.createElement('button');
+    document.body.append(outside);
+    render(
+      <ToastProvider>
+        <main id="main" tabIndex={-1} />
+        <Shower />
+      </ToastProvider>,
+    );
+    outside.focus();
+    fireEvent.click(screen.getByRole('button', { name: 'Show Saved' }));
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    act(() => dismiss.focus());
+    outside.remove();
+    fireEvent.click(dismiss);
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(document.getElementById('main')).toHaveFocus();
+  });
+
+  it('does not take focus when the toast did not hold it', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <main id="main" tabIndex={-1} />
+        <Shower />
+      </ToastProvider>,
+    );
+    const opener = screen.getByRole('button', { name: 'Show Saved' });
+    opener.focus();
+    fireEvent.click(opener);
+    act(() => {
+      vi.advanceTimersByTime(6000);
+    });
+    expect(screen.queryByText('Saved')).toBeNull();
+    expect(opener).toHaveFocus();
+  });
+
+  it('does not time out while focus is inside, and counts 6 seconds again after it leaves', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Shower />
+        <button type="button">Elsewhere</button>
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show Saved' }));
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    act(() => dismiss.focus());
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    act(() => dismiss.blur());
+    act(() => {
+      vi.advanceTimersByTime(5999);
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('does not time out while the pointer is inside, and counts 6 seconds again after it leaves', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Shower />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show Saved' }));
+    const toast = screen.getByText('Saved').parentElement as HTMLElement;
+    fireEvent.pointerEnter(toast);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    fireEvent.pointerLeave(toast);
+    act(() => {
+      vi.advanceTimersByTime(5999);
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('keeps focus in the toast when a new message replaces the old one', () => {
+    render(
+      <ToastProvider>
+        <Shower text="One" />
+        <Shower text="Two" />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show One' }));
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    act(() => dismiss.focus());
+    fireEvent.click(screen.getByRole('button', { name: 'Show Two' }));
+    expect(screen.getByText('Two')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toHaveFocus();
+  });
+
+  it('leaves nothing behind when a toast is dismissed with the pointer in it', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Shower text="One" />
+        <Shower text="Two" />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show One' }));
+    fireEvent.pointerEnter(screen.getByText('One').parentElement as HTMLElement);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText('One')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show Two' }));
+    act(() => {
+      vi.advanceTimersByTime(6000);
+    });
+    expect(screen.queryByText('Two')).toBeNull();
+  });
+
+  it('waits until both focus and the pointer have left', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <Shower />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show Saved' }));
+    const toast = screen.getByText('Saved').parentElement as HTMLElement;
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    act(() => dismiss.focus());
+    fireEvent.pointerEnter(toast);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    fireEvent.pointerLeave(toast); // focus is still inside
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    fireEvent.pointerEnter(toast);
+    act(() => dismiss.blur()); // the pointer is still inside
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    fireEvent.pointerLeave(toast);
+    act(() => {
+      vi.advanceTimersByTime(6000);
+    });
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('does not scroll the page when it gives focus back', () => {
+    render(
+      <ToastProvider>
+        <Shower />
+      </ToastProvider>,
+    );
+    const opener = screen.getByRole('button', { name: 'Show Saved' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    act(() => dismiss.focus());
+    const focus = vi.spyOn(opener, 'focus');
+    fireEvent.click(dismiss);
+    expect(opener).toHaveFocus();
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
+  it('adds a new node for every message, so the same text twice is announced twice', () => {
+    render(
+      <ToastProvider>
+        <Shower />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show Saved' }));
+    const first = screen.getByText('Saved');
+    fireEvent.click(screen.getByRole('button', { name: 'Show Saved' }));
+    expect(first).not.toBeInTheDocument();
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+  });
+
+  it('keeps focus in the toast when the focused link of the old message is replaced', () => {
+    vi.useFakeTimers();
+    function Linked() {
+      const { show } = useToast();
+      return (
+        <button type="button" onClick={() => show(<a href="#word">Open the word</a>)}>
+          Show link
+        </button>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Linked />
+        <Shower />
+      </ToastProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Show link' }));
+    act(() => screen.getByRole('link', { name: 'Open the word' }).focus());
+    fireEvent.click(screen.getByRole('button', { name: 'Show Saved' }));
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    expect(dismiss).toHaveFocus();
+    act(() => dismiss.blur());
+    act(() => {
+      vi.advanceTimersByTime(6000);
+    });
+    expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('stays, and remembers where focus came from, while the learner is in another window', () => {
+    vi.useFakeTimers();
+    render(
+      <ToastProvider>
+        <main id="main" tabIndex={-1} />
+        <Shower />
+      </ToastProvider>,
+    );
+    const opener = screen.getByRole('button', { name: 'Show Saved' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dismiss = screen.getByRole('button', { name: 'Dismiss' });
+    act(() => dismiss.focus());
+    // Leaving the window: the browser sends focusout but the element stays document.activeElement.
+    fireEvent.focusOut(dismiss, { relatedTarget: null });
+    expect(dismiss).toHaveFocus();
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(screen.getByText('Saved')).toBeInTheDocument();
+    fireEvent.focusIn(dismiss, { relatedTarget: null });
+    fireEvent.click(dismiss);
+    expect(opener).toHaveFocus();
+  });
+});
+
+describe('useRecount', () => {
+  function setVisibility(state: 'visible' | 'hidden') {
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(state);
+    document.dispatchEvent(new Event('visibilitychange'));
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('starts at 0 and rises every 60 seconds while visible', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useRecount());
+    expect(result.current).toBe(0);
+    act(() => {
+      vi.advanceTimersByTime(59_999);
+    });
+    expect(result.current).toBe(0);
+    act(() => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(result.current).toBe(1);
+    act(() => {
+      vi.advanceTimersByTime(120_000);
+    });
+    expect(result.current).toBe(3);
+  });
+
+  it('does not count while hidden and rises by one when the page is visible again', () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useRecount());
+    act(() => setVisibility('hidden'));
+    expect(result.current).toBe(0);
+    act(() => {
+      vi.advanceTimersByTime(600_000);
+    });
+    expect(result.current).toBe(0);
+    act(() => setVisibility('visible'));
+    expect(result.current).toBe(1);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(result.current).toBe(2);
+  });
+
+  it('does not count when it starts while the page is hidden', () => {
+    vi.useFakeTimers();
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const { result } = renderHook(() => useRecount());
+    expect(vi.getTimerCount()).toBe(0);
+    act(() => {
+      vi.advanceTimersByTime(300_000);
+    });
+    expect(result.current).toBe(0);
+  });
+
+  it('removes its listener and timer on unmount', () => {
+    vi.useFakeTimers();
+    const remove = vi.spyOn(document, 'removeEventListener');
+    const { unmount } = renderHook(() => useRecount());
+    expect(vi.getTimerCount()).toBe(1);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(remove).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
   });
 });
 
