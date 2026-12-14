@@ -325,6 +325,15 @@ describe('ConfirmDialog', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('has no description when it has no body', () => {
+    render(
+      <ConfirmDialog open title="Delete word?" confirmLabel="Delete" onConfirm={vi.fn()} onCancel={vi.fn()}>
+        {null}
+      </ConfirmDialog>,
+    );
+    expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-describedby');
+  });
+
   it('is a dialog named by its title and described by its body', () => {
     const { ui } = setup();
     render(ui(true));

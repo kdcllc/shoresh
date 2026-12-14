@@ -6,13 +6,18 @@ const css = readFileSync(resolve(__dirname, '../../src/styles.css'), 'utf8');
 
 type Tokens = Record<string, string>;
 
-/** Every declaration (`--name` or `color-scheme`) of the first block whose selector starts with `selector`. */
-function declarations(selector: string): Record<string, string> {
+/** The text between the braces of the first block whose selector is `selector`. */
+function blockBody(selector: string): string {
   const start = css.indexOf(`${selector} {`);
   if (start < 0) throw new Error(`no block for ${selector}`);
   const end = css.indexOf('\n}', start);
+  return css.slice(start + selector.length + 2, end);
+}
+
+/** Every declaration (any property: custom properties with digits, `color-scheme`, ...) of the block. */
+function declarations(selector: string): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of css.slice(start + selector.length + 2, end).matchAll(/^\s*(--[a-z-]+|color-scheme):\s*([^;]+);/gm)) {
+  for (const m of blockBody(selector).matchAll(/^\s*(-{0,2}[a-z][a-z0-9-]*):\s*([^;]+);/gm)) {
     out[m[1]!] = m[2]!.trim().toLowerCase();
   }
   return out;
@@ -85,6 +90,13 @@ describe('dark blocks', () => {
     expect(Object.keys(system).length).toBeGreaterThanOrEqual(17);
     expect(system).toEqual(explicit);
     expect(system['--shadow']).toBeDefined();
+  });
+
+  it('are read in full: one entry per declaration line, none skipped by the property-name pattern', () => {
+    for (const selector of [":root:not([data-theme='light'])", ":root[data-theme='dark']"]) {
+      const lines = blockBody(selector).split('\n').filter((l) => l.includes(':'));
+      expect(Object.keys(declarations(selector)).length, selector).toBe(lines.length);
+    }
   });
 
   it('set color-scheme: dark in both dark blocks and light in :root', () => {

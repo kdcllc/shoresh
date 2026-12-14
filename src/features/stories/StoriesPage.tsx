@@ -20,7 +20,6 @@ import './stories.css';
 /** How many of the most recent words start out selected. */
 const PRESELECT_LIMIT = 12;
 
-const NO_STORY_MESSAGE = 'Add a few nouns, verbs or adjectives first, then build a story.';
 const NO_STORY_SELECT_MESSAGE = 'Select a few nouns, verbs or adjectives first, then build a story.';
 const NO_PASTED_LINES = 'No Hebrew lines found. Paste a story with Hebrew lines, each followed by its English.';
 
@@ -110,7 +109,16 @@ function NoWords() {
 
 function SeeSaved({ onFollow }: { onFollow: () => void }) {
   return (
-    <Link to={{ search: '?tab=saved' }} replace preventScrollReset onClick={onFollow}>
+    <Link
+      to={{ search: '?tab=saved' }}
+      replace
+      preventScrollReset
+      onClick={(e) => {
+        // A modified or non-primary click opens elsewhere (or does nothing here): no heading to focus.
+        if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+        onFollow();
+      }}
+    >
       See saved stories
     </Link>
   );
@@ -294,7 +302,7 @@ export function StoriesPage({ seedFn = randomSeed }: StoriesPageProps = {}) {
     setDraft(story);
     setSavedDraftId(null);
     setSaveError(null);
-    setBuildMessage(story === null ? (words.length === 0 ? NO_STORY_MESSAGE : NO_STORY_SELECT_MESSAGE) : null);
+    setBuildMessage(story === null ? NO_STORY_SELECT_MESSAGE : null);
     setBuilds((n) => n + 1);
   }
 

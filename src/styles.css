@@ -259,6 +259,11 @@ a {
   flex: none;
 }
 
+/* The chevron icon points right; the pill opens a list below it. */
+.learner-pill > .learner-chevron {
+  transform: rotate(90deg);
+}
+
 .learner-pill select {
   position: absolute;
   inset: 0;
@@ -327,11 +332,12 @@ a {
   gap: 0.125rem;
   min-block-size: var(--nav-height);
   padding-block: var(--space-1);
-  padding-inline: var(--space-1);
+  padding-inline: 0;
   color: var(--muted);
   text-decoration: none;
   font-size: 0.75rem;
   line-height: 1.2;
+  white-space: nowrap;
   transition:
     color var(--motion) ease,
     background-color var(--motion) ease;
@@ -418,6 +424,16 @@ h3 {
   min-inline-size: 0;
 }
 
+/* Equal space above and below the title, so it shares a centre line with the buttons; the
+   head's own padding (it does not collapse) keeps the space the title's bottom margin gave. */
+.page-head {
+  padding-block-end: var(--space-2);
+}
+
+.page-head > h1 {
+  margin-block: var(--space-2);
+}
+
 .page-head-actions {
   display: flex;
   flex-wrap: wrap;
@@ -463,9 +479,16 @@ h3 {
 
 .check-field {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2);
   min-block-size: 2.75rem;
+  padding-block: calc((2.75rem - 1.5rem) / 2);
+}
+
+/* The box lines up with the centre of the label's first line (it is 1.5rem high, as is a line
+   of body text); text and Hebrew in the label share a baseline. */
+.check-field > input {
+  align-self: flex-start;
 }
 
 input,
@@ -539,6 +562,7 @@ textarea:disabled {
 
 input[type='checkbox'],
 input[type='radio'] {
+  margin: 0;
   flex: 0 0 auto;
   inline-size: 1.5rem;
   min-block-size: 1.5rem;
@@ -548,7 +572,60 @@ input[type='radio'] {
 }
 
 input[type='file'] {
+  padding: var(--space-1);
   border-style: dashed;
+}
+
+/* The picker's button looks like the secondary button. */
+::file-selector-button {
+  min-block-size: 2.75rem;
+  margin-inline-end: var(--space-3);
+  padding-inline: var(--space-4);
+  font: inherit;
+  color: var(--accent);
+  background-color: var(--surface);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background-color var(--motion) ease,
+    transform var(--motion) ease;
+}
+
+@media (hover: hover) {
+  input[type='file']:hover::file-selector-button {
+    background-color: var(--accent-soft);
+  }
+}
+
+input[type='file']:active::file-selector-button {
+  background-color: var(--sunken);
+  transform: translateY(1px);
+}
+
+/* The clear button of search fields: a mask drawn in the muted colour, the whole box tappable. */
+input[type='search']::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
+  margin-inline: var(--space-1) 0;
+  background-color: var(--muted);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M6 6l12 12M18 6L6 18'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  input[type='search']::-webkit-search-cancel-button:hover {
+    background-color: var(--text);
+  }
+}
+
+/* A Hebrew query turns the box right to left and puts the clear button where the search icon is:
+   the icon gives way as soon as there is text to clear. */
+.search-box:has(input:not(:placeholder-shown)) .search-icon {
+  visibility: hidden;
 }
 
 textarea {
@@ -729,6 +806,18 @@ button:disabled {
   margin-block: 0;
 }
 
+.empty-state .actions {
+  justify-content: center;
+}
+
+/* A plain link among the actions is still a full-size tap target. */
+.empty-state .actions a:not(.button) {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-2);
+}
+
 .empty-title {
   margin-block: 0;
   font-family: var(--font-display);
@@ -791,12 +880,12 @@ button:disabled {
   margin-block-start: var(--space-5);
 }
 
-/* --- toast: above the bottom bar and safe area, never covering it --- */
+/* --- toast: at the top on phones (clear of the safe area), at the bottom from 48rem --- */
 
 .toast-region {
   position: fixed;
   inset-inline: var(--space-4);
-  inset-block-end: calc(var(--nav-height) + env(safe-area-inset-bottom) + var(--space-3));
+  inset-block-start: calc(var(--space-2) + env(safe-area-inset-top));
   z-index: 20;
   display: flex;
   justify-content: center;
@@ -820,6 +909,7 @@ button:disabled {
 
 @media (min-width: 48rem) {
   .toast-region {
+    inset-block-start: auto;
     inset-block-end: calc(var(--space-4) + env(safe-area-inset-bottom));
   }
 }
@@ -836,7 +926,8 @@ button:disabled {
 }
 
 .tab {
-  flex: 1 1 0;
+  flex: 1 1 auto;
+  padding-inline: var(--space-2);
   min-inline-size: 0;
   color: var(--text);
   background-color: transparent;
@@ -865,6 +956,7 @@ button:disabled {
   overflow: hidden;
   block-size: 0.5rem;
   background: var(--sunken);
+  border: 1px solid var(--control);
   border-radius: var(--radius-pill);
 }
 
@@ -1007,7 +1099,8 @@ details[open] > summary::before {
 
 .root-chip:active,
 .word-item:hover .root-chip:active {
-  background: var(--surface);
+  background: var(--sunken);
+  box-shadow: inset 0 0 0 1px var(--accent);
 }
 
 /* --- reduced motion --- */

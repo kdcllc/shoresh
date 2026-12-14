@@ -232,7 +232,7 @@ describe('SettingsPage', () => {
     expect(exportButton).toBeEnabled();
   });
 
-  it('scrolls each new message and name error into view', async () => {
+  it('scrolls each new message, name error and rename form into view', async () => {
     const scrolled: string[] = [];
     const proto = Element.prototype as { scrollIntoView?: unknown };
     const before = proto.scrollIntoView;
@@ -249,7 +249,9 @@ describe('SettingsPage', () => {
       expect(scrolled[1]).toBe('Added learner Dana. {"block":"nearest"}');
       await user.click(screen.getByRole('button', { name: 'Add learner' }));
       await waitFor(() => expect(scrolled).toHaveLength(3));
-      expect(scrolled[2]).toBe('Enter a name. {"block":"nearest"}');
+      expect(scrolled[2]).toBe('New learner nameEnter a name.Add learner {"block":"nearest"}');
+      await user.click(screen.getByRole('button', { name: 'Rename Me' }));
+      expect(scrolled[3]).toBe('New name for MeSave nameCancel {"block":"nearest"}');
     } finally {
       proto.scrollIntoView = before;
     }

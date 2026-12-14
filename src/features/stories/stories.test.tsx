@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -287,6 +287,27 @@ describe('StoriesPage: saved stories', () => {
     expect(items[0]).toHaveTextContent(stored[0]?.title ?? '');
   });
 
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Cmd', { metaKey: true }],
+    ['Shift', { shiftKey: true }],
+    ['Alt', { altKey: true }],
+    ['the middle button', { button: 1 }],
+  ])('does not move focus to the saved heading after See saved stories is opened with %s', async (_name, init) => {
+    const id = await learnerId();
+    await addWordsInOrder(id, [BOOK]);
+    const user = await renderStories();
+    await user.click(screen.getByRole('button', { name: 'Build a story' }));
+    await user.click(screen.getByRole('button', { name: 'Save story' }));
+    expect(await screen.findByText('Story saved.')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('link', { name: 'See saved stories' }), init);
+    expect(where()).toBe('/');
+    await user.click(screen.getByRole('tab', { name: 'Saved' }));
+    await waitFor(() => expect(savedItems()).toHaveLength(1));
+    expect(screen.getByRole('heading', { name: 'Saved stories' })).not.toHaveFocus();
+  });
+
   it('lists saved stories newest first with source badge and a locale date, and opens one in StoryView', async () => {
     const id = await learnerId();
     await saveStory(story('Older story', 'Older story', '2026-01-01T00:00:00.000Z', id));
@@ -307,7 +328,7 @@ describe('StoriesPage: saved stories', () => {
     await user.click(within(older).getByRole('button', { name: 'Open' }));
     const view = older.querySelector<HTMLElement>('.story-view');
     if (!view) throw new Error('story not opened');
-    expect(within(view).getByRole('heading', { name: 'Older story' })).toBeInTheDocument();
+    expect(within(view).getByRole('heading', { name: 'Older story' })).toHaveClass('visually-hidden');
     expect(view.querySelector('.story-hebrew mark')?.textContent).toBe(SEFER);
     expect(lineEnglish(view)).toEqual(['David has a book.']);
     await user.click(within(older).getByRole('button', { name: 'Close' }));

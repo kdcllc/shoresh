@@ -54,11 +54,11 @@ function MessageLine({ message }: { message: Message | null }) {
   );
 }
 
-/** Shown directly under a name box; scrolls clear of the bottom bar when it appears. */
+/** Shown directly under a name box; scrolls its form, buttons included, clear of the bottom bar. */
 function NameError({ id }: { id: string }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    ref.current?.scrollIntoView?.({ block: 'nearest' });
+    ref.current?.closest('form')?.scrollIntoView?.({ block: 'nearest' });
   }, []);
   return (
     <p ref={ref} id={id} className="error">
@@ -96,6 +96,8 @@ function LearnerRow({
     if (!target) return;
     focusNext.current = null;
     (target === 'input' ? inputRef.current : renameRef.current)?.focus();
+    // Opening: the buttons under the name box must not stay behind the bottom bar.
+    if (target === 'input') inputRef.current?.form?.scrollIntoView?.({ block: 'nearest' });
   });
 
   async function onSave(e: FormEvent<HTMLFormElement>) {

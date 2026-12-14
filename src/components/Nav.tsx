@@ -34,7 +34,7 @@ export function Nav() {
           <span className="learner-pill">
             <Icon name="learner" size={20} />
             <bdi>{learner ? learner.name : '…'}</bdi>
-            <Icon name="chevron" size={16} />
+            <Icon name="chevron" size={16} className="learner-chevron" />
             <select
               aria-label="Switch learner"
               value={learner?.id ?? ''}

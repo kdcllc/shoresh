@@ -24,6 +24,13 @@
   column-gap: var(--space-4);
 }
 
+/* Three choices read as one group: on one line, or stacked when the line is too tight. */
+@media (max-width: 24rem) {
+  .theme-options {
+    flex-direction: column;
+  }
+}
+
 .settings-sample {
   display: flex;
   flex-wrap: wrap;
