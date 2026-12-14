@@ -1,7 +1,7 @@
 // End-to-end learner flows across screens: the whole <App router="memory" /> with
 // fake-indexeddb (tests/setup.ts) and user-event. No network: nothing here fetches.
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
@@ -12,6 +12,7 @@ const KATAV = 'כָּתַב'; // he wrote / to write (seed verb of the root כת
 const BAYIT = 'בַּיִת'; // house (masculine noun, not in the seed list)
 const MIKHTAV = 'מִכְתָּב'; // letter (seed noun of the root כתב)
 const KOTEV = 'כּוֹתֵב'; // writes (masculine present, from the seed verb)
+const SEFER = 'סֵפֶר'; // book (second word of the add-another flow)
 const KOTEVET = 'כּוֹתֶבֶת'; // writes (feminine present, from the seed verb)
 const ROOT_KTV = 'כ־ת־ב';
 
@@ -60,6 +61,8 @@ async function addWordThroughForm(
     await user.type(screen.getByRole('textbox', { name: 'English' }), fields.english);
   }
   if (fields.gender !== undefined) {
+    // Gender lives under "More details".
+    await user.click(screen.getByText('More details', { selector: 'summary' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Gender' }), fields.gender);
   }
   await user.click(screen.getByRole('button', { name: 'Save' }));
@@ -149,7 +152,11 @@ describe('learner journey across screens', () => {
     // --- Stories: build with a deterministic seed, see marks, save, see it listed.
     await go(user, 'Stories');
     expect(await screen.findByText('(3 selected)')).toBeInTheDocument();
-    expect(screen.getByText('No saved stories yet.')).toBeInTheDocument();
+    // Stories opens on Build; the Saved tab starts empty.
+    expect(screen.getByRole('tab', { name: 'Build', selected: true })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Saved' }));
+    expect(await screen.findByText('No saved stories yet.')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Build' }));
     // StoriesPage's default seed is Math.floor(Math.random() * 2 ** 31).
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
     await user.click(screen.getByRole('button', { name: 'Build a story' }));
@@ -173,6 +180,8 @@ describe('learner journey across screens', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save story' }));
     expect(await screen.findByText('Story saved.')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'See saved stories' }));
+    expect(screen.getByRole('tab', { name: 'Saved', selected: true })).toBeInTheDocument();
     const saved = await screen.findByRole('list', { name: 'Saved stories' });
     const items = within(saved).getAllByRole('listitem');
     expect(items).toHaveLength(1);
@@ -252,5 +261,96 @@ describe('learner journey across screens', () => {
       cleanup();
       reloadedDb.close();
     }
+  });
+
+  it('adds two words with "Save and add another", reviews every due card and ends caught up', async () => {
+    const user = userEvent.setup();
+    render(<App router="memory" />);
+    expect(await screen.findByText(NO_WORDS)).toBeInTheDocument();
+    await waitLearner('Me');
+    expect(screen.queryByRole('link', { name: 'Start review' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Add word' }));
+    await screen.findByRole('heading', { level: 1, name: 'Add word' });
+    const hebrew = screen.getByRole('textbox', { name: 'Hebrew' });
+    const english = screen.getByRole('textbox', { name: 'English' });
+
+    // A second "Save and add another" within half a second is ignored as a double tap,
+    // so the clock the form reads is moved on instead of waiting.
+    const realNow = Date.now.bind(Date);
+    let skew = 0;
+    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + skew);
+
+    await user.type(hebrew, BAYIT);
+    await user.type(english, 'house');
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    await waitFor(() => expect(hebrew).toHaveValue(''));
+    expect(english).toHaveValue('');
+    expect(screen.getByRole('heading', { level: 1, name: 'Add word' })).toBeInTheDocument();
+    expect(await db.words.count()).toBe(1);
+
+    skew = 10_000;
+    await user.type(hebrew, SEFER);
+    await user.type(english, 'book');
+    await user.click(screen.getByRole('button', { name: 'Save and add another' }));
+    await waitFor(() => expect(hebrew).toHaveValue(''));
+    expect(await db.words.count()).toBe(2);
+    vi.mocked(Date.now).mockRestore();
+
+    // Words: 2 words in 2 directions are 4 due cards.
+    await go(user, 'Words');
+    expect(await screen.findByText('2 words')).toBeInTheDocument();
+    expect(wordListHebrew().sort()).toEqual([BAYIT, SEFER].sort());
+    expect(await screen.findByText('4 cards due')).toBeInTheDocument();
+    expect(screen.queryByText('All caught up. Nothing is due right now.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: 'Start review' }));
+    await screen.findByRole('heading', { level: 1, name: 'Review' });
+    for (let n = 1; n <= 4; n += 1) {
+      expect(await screen.findByText(`${n} of 4`)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Show answer' }));
+      await user.click(within(screen.getByRole('group', { name: 'Grade' })).getByRole('button', { name: 'Good' }));
+    }
+    expect(await screen.findByRole('heading', { level: 2, name: 'Session done' })).toBeInTheDocument();
+    expect(screen.getByText('You reviewed 4 cards.')).toBeInTheDocument();
+    expect(screen.getByText('Good: 4')).toBeInTheDocument();
+    const states = await db.reviews.toArray();
+    expect(states).toHaveLength(4);
+    expect(states.every((r) => Date.parse(r.dueAt) > Date.now())).toBe(true);
+
+    await user.click(screen.getByRole('link', { name: 'Back to your words' }));
+    await screen.findByRole('heading', { level: 1, name: 'Words' });
+    expect(await screen.findByText('All caught up. Nothing is due right now.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Start review' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/cards? due/)).not.toBeInTheDocument();
+  });
+
+  it('asks before leaving the word form with typed text: Stay keeps it, Leave goes and saves nothing', async () => {
+    const user = userEvent.setup();
+    render(<App router="memory" />);
+    expect(await screen.findByText(NO_WORDS)).toBeInTheDocument();
+    await waitLearner('Me');
+    await user.click(screen.getByRole('link', { name: 'Add word' }));
+    await screen.findByRole('heading', { level: 1, name: 'Add word' });
+    await user.type(screen.getByRole('textbox', { name: 'Hebrew' }), BAYIT);
+
+    // First press: the box opens and the answer is Stay.
+    await user.click(within(nav()).getByRole('link', { name: 'Review' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Stay' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { level: 1, name: 'Add word' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Review' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Hebrew' })).toHaveValue(BAYIT);
+
+    // Second press: the answer is Leave.
+    await user.click(within(nav()).getByRole('link', { name: 'Review' }));
+    dialog = await screen.findByRole('dialog', { name: 'Leave without saving?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Leave' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Review' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Add word' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await db.words.count()).toBe(0);
+    expect(await db.reviews.count()).toBe(0);
   });
 });
