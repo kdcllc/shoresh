@@ -1,7 +1,11 @@
 # Data model
 
-Shoresh keeps all data on the device in IndexedDB through Dexie. There is no server and
-no account. Types are defined in `src/domain/types.ts`.
+Shoresh keeps the learning data on the device in IndexedDB through Dexie. There is no
+server and no account. Types are defined in `src/domain/types.ts`.
+
+The only setting kept outside the database is the theme choice, in `localStorage` under the
+key `shoresh-theme`: `light` or `dark`. With no key, the app follows the device. It is per
+device, not per learner, and is not in the export file.
 
 ## Database
 

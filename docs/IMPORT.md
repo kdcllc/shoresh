@@ -1,8 +1,8 @@
 # Importing words
 
 Shoresh can add many words at once from text you paste or a file you pick. Open
-**Words → Import words**. You paste or pick, press **Preview**, check the list, and press
-**Import**.
+**Words → Import words**. The screen has two steps: **Add your list** (paste or pick,
+then press **Preview**) and **Check the words** (look over the list, then press **Import**).
 
 This is not the same as **Settings → Import**, which loads a Shoresh export file (a
 learner's whole data) on another device. See `docs/DATA_MODEL.md` for that.
@@ -17,19 +17,23 @@ your data.
 ## Step by step
 
 1. On the **Words** page, press **Import words**.
-2. Paste your words into **Paste words**, or use **Or choose a file** to pick a `.csv`,
-   `.tsv` or `.txt` file. A file's text is put into the box.
+2. Under **Add your list**, paste your words into **Paste words**, or use **Or choose a
+   file** to pick a `.csv`, `.tsv` or `.txt` file. A file's text is put into the box.
 3. Choose the **Source**: Pealim, Duolingo or Other. With Other, type a **Source name**,
    such as `Duolingo unit 3` or `Hebrew class`. Every word in this import gets that
    source (with Other and no name, the words get no source).
 4. Press **Preview**. Shoresh works out the format by itself and shows it ("Format:
    Pealim dictionary table", for example), with a count of new words, words you already
    have, and rows with problems.
-5. Check the table. Each row shows Hebrew, English, root, part of speech and a status:
-   - **New**: will be added. Untick its **Include** box to leave it out.
+5. Under **Check the words**, check the rows. On a phone each row is a card; on a wider
+   screen the rows are a table. Each row shows Hebrew, English, root, part of speech and a
+   status:
+   - **New**: will be added. Untick its **Include** box to leave it out. **Include all**
+     ticks every new row and **Include none** unticks them all.
    - **Already have**: skipped (see Duplicates below).
    - **No Hebrew** or **No English**: the row is missing one side and is skipped.
-6. Press **Import N words**. Shoresh says "Added N words" with a link back to your words.
+6. Press **Import N words**. Shoresh says "Added N words" with **Go to words** and **Start
+   review**, and the paste box is emptied.
 
 Words go to the learner whose name is in the header. Switch learner first if you are
 importing for the other person; each learner's words stay separate.

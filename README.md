@@ -6,28 +6,34 @@ words you know into short reading stories.
 
 ## What it does
 
-- **Vocabulary**: add, edit, delete and search your own words: Hebrew (niqqud optional and
-  kept as typed), transliteration, English meaning, part of speech, gender, root, binyan,
-  tags and source (for example "Duolingo unit 3"). Search ignores niqqud and final-letter
-  forms.
+- **Vocabulary**: add, edit, delete and search your own words. Only the Hebrew (niqqud
+  optional and kept as typed) and the English meaning are needed; **Save and add another**
+  lets you add several in a row. Under **More details** you can also set transliteration,
+  part of speech, gender, root, binyan, source (for example "Duolingo unit 3"), tags and
+  notes. Search ignores niqqud and final-letter forms. When cards are due, the **Words**
+  screen shows how many, with a **Start review** button.
 - **Import words**: add many words at once by pasting a Pealim table or search results, a
   CSV or tab-separated file, or `hebrew - english` lines, with a preview first; nothing is
   fetched from Pealim or Duolingo.
 - **Review**: flashcards with spaced repetition (again / hard / good / easy), Hebrew to
-  English and English to Hebrew.
+  English and English to Hebrew. You see how far you are in the session, each grade button
+  shows when the card will come back, and a summary ends the session.
 - **Roots**: each root page lists your words with that root, the built-in root family when
   the root is in the seed list, and a link to search the root on Pealim.
 - **Stories**: short Hebrew stories built from your own words, with English under each line
-  and your learned words highlighted. You can also copy a prompt for any AI chat and save the
-  story you paste back.
+  and your learned words highlighted. The screen has three tabs: **Build**, **From AI chat**
+  (copy a prompt for any AI chat and save the story you paste back) and **Saved**. On Build
+  and From AI chat you choose which words to use, with a filter to find them.
+- **Theme**: in **Settings** choose a light or dark theme, or follow your device.
 - **Two learners**: separate profiles on one device, each with their own words, reviews and
   stories.
 
 ## Your data stays on your device
 
-Everything is stored in your browser (IndexedDB). There is no server and no account. Use
-**Settings → Export my words** to save a learner's data as a JSON file, and **Import** to load it on
-another device or browser.
+Everything is stored in your browser. There is no server and no account. Use
+**Settings → Export my words** to save a learner's words, reviews and stories as a JSON file,
+and **Import** to load it on another device or browser. Settings such as the theme are not in
+the file.
 
 ## Run it locally
 
