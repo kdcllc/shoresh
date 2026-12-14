@@ -1,10 +1,11 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addWord, db, ensureDefaultLearner, listStories, listWords, saveStory } from '../../data/db';
 import { buildStory } from '../../domain/stories';
 import type { Story, Word, WordInput } from '../../domain/types';
+import { ToastProvider } from '../../components/Toast';
 import { AppStateProvider } from '../../state/AppState';
 import { StoriesPage } from './StoriesPage';
 import { StoryView } from './StoryView';
@@ -15,7 +16,7 @@ const LIKHTOV = 'לִכְתֹּב'; // to write (verb, infinitive as stored)
 const KOTEV = 'כּוֹתֵב'; // writes (masculine present)
 const KOTEVET = 'כּוֹתֶבֶת'; // writes (feminine present)
 const MEOD = 'מְאוֹד'; // very (adverb: fills no story frame)
-const NO_STORY = 'Add a few nouns, verbs or adjectives first, then build a story.';
+const NO_STORY = 'Select a few nouns, verbs or adjectives first, then build a story.';
 
 beforeEach(async () => {
   await db.delete();
@@ -55,23 +56,52 @@ async function addWordsInOrder(id: string, inputs: WordInput[]): Promise<Word[]>
   return out;
 }
 
-async function renderStories(seedFn: () => number = () => 7) {
+function Where() {
+  const loc = useLocation();
+  return <p data-testid="where">{loc.pathname + loc.search}</p>;
+}
+
+/** Renders the page in a plain MemoryRouter (no toast provider) at `entry`. */
+async function renderStories(seedFn: () => number = () => 7, entry = '/') {
   const user = userEvent.setup();
   render(
     <AppStateProvider>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>
         <StoriesPage seedFn={seedFn} />
+        <Where />
       </MemoryRouter>
     </AppStateProvider>,
   );
-  await screen.findByRole('heading', { name: 'New story' });
+  await screen.findByRole('tablist', { name: 'Stories' });
   return user;
 }
 
+async function renderSaved(): Promise<ReturnType<typeof userEvent.setup>> {
+  const user = await renderStories(() => 7, '/?tab=saved');
+  await screen.findByRole('heading', { name: 'Saved stories' });
+  return user;
+}
+
+function where(): string {
+  return screen.getByTestId('where').textContent ?? '';
+}
+
+function story(id: string, title: string, createdAt: string, learner: string): Story {
+  return {
+    id,
+    learnerId: learner,
+    title,
+    lines: [{ hebrew: `יֵשׁ לְדָוִד ${SEFER}.`, english: 'David has a book.', wordIds: [], marks: [SEFER] }],
+    wordIds: [],
+    source: 'template',
+    createdAt,
+  };
+}
+
 function draftView(): HTMLElement {
-  const section = screen.getByRole('heading', { name: 'New story' }).closest('section');
-  if (!section) throw new Error('missing New story section');
-  const view = section.querySelector<HTMLElement>('.story-view');
+  const panel = screen.getByRole('heading', { name: 'New story' }).closest('[role="tabpanel"]');
+  if (!panel) throw new Error('missing New story panel');
+  const view = panel.querySelector<HTMLElement>('.story-view');
   if (!view) throw new Error('no story shown');
   return view;
 }
@@ -153,6 +183,30 @@ describe('StoriesPage: new story', () => {
     expect(lineHebrew(draftView())).toEqual(second?.lines.map((l) => l.hebrew));
   });
 
+  it('scrolls the buttons and the result into view after each build, with or without a story', async () => {
+    const id = await learnerId();
+    await addWordsInOrder(id, [BOOK]);
+    const scrolled: Element[] = [];
+    const proto = Element.prototype as { scrollIntoView?: unknown };
+    const before = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element) {
+      scrolled.push(this);
+    };
+    try {
+      const user = await renderStories();
+      const build = screen.getByRole('button', { name: 'Build a story' });
+      expect(scrolled).toEqual([]);
+      await user.click(build);
+      expect(scrolled).toEqual([build.closest('.actions')]);
+      await user.click(screen.getByRole('checkbox', { name: /book/ }));
+      await user.click(build);
+      expect(screen.getByText(NO_STORY)).toBeInTheDocument();
+      expect(scrolled).toHaveLength(2);
+    } finally {
+      proto.scrollIntoView = before;
+    }
+  });
+
   it('"Hide English" hides and shows the English lines', async () => {
     const id = await learnerId();
     await addWordsInOrder(id, [BOOK]);
@@ -212,7 +266,6 @@ describe('StoriesPage: saved stories', () => {
     const id = await learnerId();
     await addWordsInOrder(id, [BOOK, WRITE]);
     const user = await renderStories();
-    expect(screen.getByText('No saved stories yet.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Build a story' }));
     await user.click(screen.getByRole('button', { name: 'Save story' }));
@@ -222,6 +275,9 @@ describe('StoriesPage: saved stories', () => {
     const stored = await listStories(id);
     expect(stored).toHaveLength(1);
     expect(stored[0]?.source).toBe('template');
+    await user.click(screen.getByRole('link', { name: 'See saved stories' }));
+    expect(where()).toBe('/?tab=saved');
+    expect(screen.getByRole('heading', { name: 'Saved stories' })).toHaveFocus();
     const items = await waitFor(() => {
       const found = savedItems();
       expect(found).toHaveLength(1);
@@ -231,26 +287,21 @@ describe('StoriesPage: saved stories', () => {
     expect(items[0]).toHaveTextContent(stored[0]?.title ?? '');
   });
 
-  it('lists saved stories newest first, opens one in StoryView and deletes after confirm', async () => {
+  it('lists saved stories newest first with source badge and a locale date, and opens one in StoryView', async () => {
     const id = await learnerId();
-    const story = (title: string, createdAt: string): Story => ({
-      id: title,
-      learnerId: id,
-      title,
-      lines: [{ hebrew: `יֵשׁ לְדָוִד ${SEFER}.`, english: 'David has a book.', wordIds: [], marks: [SEFER] }],
-      wordIds: [],
-      source: 'template',
-      createdAt,
-    });
-    await saveStory(story('Older story', '2026-01-01T00:00:00.000Z'));
-    await saveStory(story('Newer story', '2026-02-01T00:00:00.000Z'));
-    const user = await renderStories();
+    await saveStory(story('Older story', 'Older story', '2026-01-01T00:00:00.000Z', id));
+    await saveStory({ ...story('Newer story', 'Newer story', '2026-02-01T00:00:00.000Z', id), source: 'pasted' });
+    const user = await renderSaved();
 
     const items = savedItems();
     expect(items.map((li) => li.querySelector('.story-item-title')?.textContent)).toEqual([
       'Newer story',
       'Older story',
     ]);
+    expect(within(items[0] as HTMLElement).getByText('pasted')).toBeInTheDocument();
+    expect(within(items[1] as HTMLElement).getByText('built')).toBeInTheDocument();
+    const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(new Date('2026-01-01T00:00:00.000Z'));
+    expect(items[1]).toHaveTextContent(date);
 
     const older = items[1] as HTMLElement;
     await user.click(within(older).getByRole('button', { name: 'Open' }));
@@ -259,16 +310,215 @@ describe('StoriesPage: saved stories', () => {
     expect(within(view).getByRole('heading', { name: 'Older story' })).toBeInTheDocument();
     expect(view.querySelector('.story-hebrew mark')?.textContent).toBe(SEFER);
     expect(lineEnglish(view)).toEqual(['David has a book.']);
+    await user.click(within(older).getByRole('button', { name: 'Close' }));
+    expect(older.querySelector('.story-view')).toBeNull();
+  });
 
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+  it('shows an empty state with a link to the Build tab when nothing is saved', async () => {
+    const user = await renderSaved();
+    expect(screen.getByText('No saved stories yet.')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Build a story' }));
+    expect(where()).toBe('/?tab=build');
+    expect(await screen.findByRole('heading', { name: 'New story' })).toBeInTheDocument();
+  });
+
+  it('deletes only after confirming: Keep story keeps it, Delete story removes it, toast and focus follow', async () => {
+    const id = await learnerId();
+    await saveStory(story('Older story', 'Older story', '2026-01-01T00:00:00.000Z', id));
+    await saveStory(story('Newer story', 'Newer story', '2026-02-01T00:00:00.000Z', id));
+    const confirm = vi.spyOn(window, 'confirm');
+    const user = userEvent.setup();
+    render(
+      <AppStateProvider>
+        <ToastProvider>
+          <MemoryRouter initialEntries={['/?tab=saved']}>
+            <StoriesPage seedFn={() => 7} />
+          </MemoryRouter>
+        </ToastProvider>
+      </AppStateProvider>,
+    );
+    await screen.findByRole('list', { name: 'Saved stories' });
+    const older = savedItems()[1] as HTMLElement;
+
     await user.click(within(older).getByRole('button', { name: 'Delete' }));
-    expect(confirm).toHaveBeenCalledTimes(1);
+    const dialog = screen.getByRole('dialog', { name: 'Delete this story?' });
+    expect(dialog).toHaveTextContent('Older story');
+    await user.click(within(dialog).getByRole('button', { name: 'Keep story' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await listStories(id)).toHaveLength(2);
+    expect(savedItems()).toHaveLength(2);
 
     await user.click(within(older).getByRole('button', { name: 'Delete' }));
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(await listStories(id)).toHaveLength(2); // opening the dialog deletes nothing
+    await user.click(screen.getByRole('button', { name: 'Delete story' }));
     await waitFor(() => expect(savedItems()).toHaveLength(1));
     expect((await listStories(id)).map((s) => s.title)).toEqual(['Newer story']);
+    expect(await screen.findByText('Deleted Older story')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Saved stories' })).toHaveFocus());
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('lets a draft be saved again after its saved copy is deleted', async () => {
+    const id = await learnerId();
+    await addWordsInOrder(id, [BOOK]);
+    const user = await renderStories();
+    await user.click(screen.getByRole('button', { name: 'Build a story' }));
+    await user.click(screen.getByRole('button', { name: 'Save story' }));
+    expect(await screen.findByText('Story saved.')).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'See saved stories' }));
+    await waitFor(() => expect(savedItems()).toHaveLength(1));
+    await user.click(within(savedItems()[0] as HTMLElement).getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete story' }));
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Saved stories' })).not.toBeInTheDocument());
+    await user.click(screen.getByRole('tab', { name: 'Build' }));
+    expect(screen.queryByText('Story saved.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save story' })).toBeEnabled();
+    expect(await listStories(id)).toEqual([]);
+  });
+
+  it('shows an alert and keeps the story when the delete fails', async () => {
+    const id = await learnerId();
+    await saveStory(story('Older story', 'Older story', '2026-01-01T00:00:00.000Z', id));
+    const user = await renderSaved();
+    vi.spyOn(db.stories, 'delete').mockRejectedValueOnce(new Error('disk full'));
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Delete story' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete the story');
+    expect(await listStories(id)).toHaveLength(1);
+    expect(savedItems()).toHaveLength(1);
+  });
+
+  it('shows an alert and keeps the draft when saving a built story fails', async () => {
+    const id = await learnerId();
+    await addWordsInOrder(id, [BOOK]);
+    const user = await renderStories();
+    await user.click(screen.getByRole('button', { name: 'Build a story' }));
+    vi.spyOn(db.stories, 'put').mockRejectedValueOnce(new Error('disk full'));
+
+    await user.click(screen.getByRole('button', { name: 'Save story' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the story');
+    expect(screen.queryByText('Story saved.')).not.toBeInTheDocument();
+    expect(draftView()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save story' })).toBeEnabled();
+    expect(await listStories(id)).toEqual([]);
+  });
+});
+
+describe('StoriesPage: tabs and word picker', () => {
+  it('shows Build, From AI chat and Saved; the URL holds the tab, replaces history and unknown means Build', async () => {
+    const id = await learnerId();
+    await addWordsInOrder(id, [BOOK]);
+    const user = await renderStories(() => 7, '/?tab=bogus');
+    const tabs = within(screen.getByRole('tablist', { name: 'Stories' })).getAllByRole('tab');
+    expect(tabs.map((t) => t.textContent)).toEqual(['Build', 'From AI chat', 'Saved']);
+    expect(screen.getByRole('tab', { name: 'Build' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('heading', { name: 'New story' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('tab', { name: 'From AI chat' }));
+    expect(where()).toBe('/?tab=ai');
+    expect(screen.getByRole('heading', { name: 'Use an AI chat' })).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Saved' }));
+    expect(where()).toBe('/?tab=saved');
+    expect(screen.getByRole('heading', { name: 'Saved stories' })).toBeInTheDocument();
+  });
+
+  it('a tab change replaces the history entry and passes preventScrollReset', async () => {
+    const router = createMemoryRouter([{ path: '/', element: <StoriesPage seedFn={() => 7} /> }], {
+      initialEntries: ['/'],
+    });
+    const spy = vi.spyOn(router, 'navigate');
+    const user = userEvent.setup();
+    render(
+      <AppStateProvider>
+        <RouterProvider router={router} />
+      </AppStateProvider>,
+    );
+    await user.click(await screen.findByRole('tab', { name: 'Saved' }));
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=saved'));
+    expect(spy).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ replace: true, preventScrollReset: true }),
+    );
+    expect(router.state.historyAction).toBe('REPLACE');
+    // Replaced, not pushed: there is no earlier entry to go back to.
+    await act(() => router.navigate(-1));
+    expect(router.state.location.search).toBe('?tab=saved');
+  });
+
+  it('keeps selection, the draft and pasted text when switching tabs', async () => {
+    const id = await learnerId();
+    await addWordsInOrder(id, [BOOK, WRITE]);
+    const user = await renderStories();
+    await user.click(screen.getByRole('checkbox', { name: /to write/ })); // deselect
+    await user.click(screen.getByRole('button', { name: 'Build a story' }));
+    const hebrew = lineHebrew(draftView());
+
+    await user.click(screen.getByRole('tab', { name: 'From AI chat' }));
+    expect(screen.getByRole('checkbox', { name: /to write/ })).not.toBeChecked();
+    await user.type(screen.getByRole('textbox', { name: 'Paste a story' }), 'draft text');
+    await user.click(screen.getByRole('tab', { name: 'Saved' }));
+    await user.click(screen.getByRole('tab', { name: 'From AI chat' }));
+    expect(screen.getByRole('textbox', { name: 'Paste a story' })).toHaveValue('draft text');
+    await user.click(screen.getByRole('tab', { name: 'Build' }));
+    expect(lineHebrew(draftView())).toEqual(hebrew);
+    expect(screen.getByRole('checkbox', { name: /to write/ })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: /book/ })).toBeChecked();
+    expect(screen.getByText('(1 selected)')).toBeInTheDocument();
+  });
+
+  it('filters words like the Words search and Select all / Select none act on the shown words', async () => {
+    const id = await learnerId();
+    await addWordsInOrder(id, [BOOK, WRITE, input(MEOD, 'very', { partOfSpeech: 'adverb' })]);
+    const user = await renderStories();
+    expect(screen.getByText('(3 selected)')).toBeInTheDocument();
+
+    await user.type(screen.getByRole('searchbox', { name: 'Filter words' }), 'ספר'); // no niqqud
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /book/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Select none' }));
+    expect(screen.getByText('(2 selected)')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(screen.getByText('(3 selected)')).toBeInTheDocument();
+
+    await user.clear(screen.getByRole('searchbox', { name: 'Filter words' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Filter words' }), 'WRITE');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Select none' }));
+    expect(screen.getByText('(2 selected)')).toBeInTheDocument();
+
+    // The same picker, with the same filter and selection, shows on From AI chat.
+    await user.click(screen.getByRole('tab', { name: 'From AI chat' }));
+    expect(screen.getByRole('searchbox', { name: 'Filter words' })).toHaveValue('WRITE');
+    expect(screen.getByText('(2 selected)')).toBeInTheDocument();
+  });
+
+  it('filters words by transliteration', async () => {
+    const id = await learnerId();
+    await addWordsInOrder(id, [{ ...BOOK, transliteration: 'sefer' }, WRITE]);
+    const user = await renderStories();
+    await user.type(screen.getByRole('searchbox', { name: 'Filter words' }), 'SEF');
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getByRole('checkbox', { name: /book/ })).toBeInTheDocument();
+  });
+
+  it('shows "You have no words yet." with an Add a word link on Build and From AI chat; pasting still works', async () => {
+    const id = await learnerId();
+    const user = await renderStories();
+    expect(screen.getByText('You have no words yet.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add a word' })).toHaveAttribute('href', '/words/new');
+    await user.click(screen.getByRole('tab', { name: 'From AI chat' }));
+    expect(screen.getByText('You have no words yet.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add a word' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('textbox', { name: 'Paste a story' }));
+    await user.paste(`${SEFER} טוֹב.\nThe book is good.`);
+    await user.click(screen.getByRole('button', { name: 'Save pasted story' }));
+    expect(await screen.findByText('Pasted story saved.')).toBeInTheDocument();
+    expect(await listStories(id)).toHaveLength(1);
   });
 });
 
@@ -278,7 +528,7 @@ describe('StoriesPage: AI chat', () => {
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
     await addWordsInOrder(id, [BOOK, WRITE, input(MEOD, 'very', { partOfSpeech: 'adverb' })]);
-    const user = await renderStories();
+    const user = await renderStories(() => 7, '/?tab=ai');
     const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
 
     await user.click(screen.getByRole('checkbox', { name: /very/ })); // leave "very" out
@@ -295,7 +545,7 @@ describe('StoriesPage: AI chat', () => {
   it('shows the prompt in a read-only textarea when copying fails', async () => {
     const id = await learnerId();
     await addWordsInOrder(id, [BOOK]);
-    const user = await renderStories();
+    const user = await renderStories(() => 7, '/?tab=ai');
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValueOnce(new Error('denied'));
 
     await user.click(screen.getByRole('button', { name: 'Copy AI prompt' }));
@@ -311,7 +561,7 @@ describe('StoriesPage: AI chat', () => {
     const [book] = await addWordsInOrder(id, [BOOK]);
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
-    const user = await renderStories();
+    const user = await renderStories(() => 7, '/?tab=ai');
 
     const pasted = [
       `לְרוּת יֵשׁ ${SEFER} חָדָשׁ.`,
@@ -340,6 +590,7 @@ describe('StoriesPage: AI chat', () => {
 
     // The saved story opens in the list with English under each Hebrew line.
     // The list refills after the message appears, so wait for the saved item.
+    await user.click(screen.getByRole('link', { name: 'See saved stories' }));
     await waitFor(() => expect(savedItems()).toHaveLength(1));
     const [item] = savedItems();
     if (!item) throw new Error('no saved story');
@@ -352,7 +603,7 @@ describe('StoriesPage: AI chat', () => {
 
   it('does not save pasted text without Hebrew lines', async () => {
     const id = await learnerId();
-    const user = await renderStories();
+    const user = await renderStories(() => 7, '/?tab=ai');
     await user.type(screen.getByRole('textbox', { name: 'Paste a story' }), 'Just English here.');
     await user.click(screen.getByRole('button', { name: 'Save pasted story' }));
 
@@ -361,7 +612,31 @@ describe('StoriesPage: AI chat', () => {
   });
 });
 
+describe('StoriesPage: failed pasted save', () => {
+  it('shows an alert beside the button and keeps the pasted text when saving fails', async () => {
+    const id = await learnerId();
+    const user = await renderStories(() => 7, '/?tab=ai');
+    vi.spyOn(db.stories, 'put').mockRejectedValueOnce(new Error('disk full'));
+    const box = screen.getByRole('textbox', { name: 'Paste a story' });
+    await user.click(box);
+    await user.paste(`${SEFER} טוֹב.\nThe book is good.`);
+    await user.click(screen.getByRole('button', { name: 'Save pasted story' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not save the story');
+    expect(box).toHaveValue(`${SEFER} טוֹב.\nThe book is good.`);
+    expect(screen.queryByText('Pasted story saved.')).not.toBeInTheDocument();
+    expect(await listStories(id)).toEqual([]);
+  });
+});
+
 describe('StoryView', () => {
+  it('Hide English is one label around its checkbox, so the whole label is the tap target', () => {
+    const s = story('s', 'T', '2026-01-01T00:00:00.000Z', 'l');
+    render(<StoryView story={s} />);
+    const box = screen.getByRole('checkbox', { name: 'Hide English' });
+    expect(box.closest('label')).toHaveTextContent('Hide English');
+  });
+
   it('passes line.marks to HebrewText (no re-matching) and renders the title', () => {
     const story: Story = {
       id: 's1',
