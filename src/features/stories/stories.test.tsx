@@ -659,6 +659,13 @@ describe('StoryView', () => {
     expect(box.closest('label')).toHaveTextContent('Hide English');
   });
 
+  it('names the story "Story: <title>" from text on the page, not from an attribute', () => {
+    const s = story('s', 'My title', '2026-01-01T00:00:00.000Z', 'l');
+    const { container } = render(<StoryView story={s} />);
+    expect(screen.getByRole('article', { name: 'Story: My title' })).toBeInTheDocument();
+    expect(container.querySelector('[aria-label]')).toBeNull();
+  });
+
   it('passes line.marks to HebrewText (no re-matching) and renders the title', () => {
     const story: Story = {
       id: 's1',

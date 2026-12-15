@@ -10,6 +10,7 @@ import { db } from '../../data/db';
 import { AppStateProvider } from '../../state/AppState';
 import { setBusy } from '../../state/busy';
 import { GuideAutoOpen } from './GuidePage';
+import { UsageRecording } from './UsageRecording';
 
 beforeEach(async () => {
   await db.delete();
@@ -110,5 +111,19 @@ describe('the guide waits for a busy screen', () => {
     act(() => setBusy('test-screen', false));
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/guide'));
     expect((await db.settings.get('guideSeen'))?.value).toBe(true);
+  });
+});
+
+describe('the usage recording text', () => {
+  it('says what Clarity records, that text is hidden, that addresses are not, and links the statement in a new tab', () => {
+    render(<UsageRecording />);
+    expect(screen.getByText(/uses Microsoft Clarity to see how it is used/)).toBeInTheDocument();
+    expect(screen.getByText(/the pages that are opened, taps, pointer movement and scrolling, and details of your browser and device/)).toBeInTheDocument();
+    expect(screen.getByText(/can set cookies/)).toBeInTheDocument();
+    expect(screen.getByText(/addresses of pages and of tapped links are not hidden/)).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: /Microsoft privacy statement/ });
+    expect(link).toHaveAttribute('href', 'https://privacy.microsoft.com/privacystatement');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
   });
 });

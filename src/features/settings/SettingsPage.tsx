@@ -10,6 +10,7 @@ import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../../state/th
 import { useBusy } from '../../state/appUpdate';
 import { download, fileSafe, localDate } from '../../state/AccountState';
 import { AccountSection } from '../account/AccountSection';
+import { UsageRecording } from '../welcome/UsageRecording';
 import { AboutSection } from './AboutSection';
 import './settings.css';
 
@@ -152,7 +153,6 @@ function LearnerRow({
             <input
               ref={inputRef}
               id={`rename-${learner.id}`}
-              aria-label={`New name for ${learner.name}`}
               aria-invalid={error || undefined}
               aria-describedby={error ? errorId : undefined}
               dir="auto"
@@ -187,13 +187,14 @@ function LearnerRow({
   return (
     <li className="learner-row">
       <span className="learner-name">
-        <bdi>{learner.name}</bdi>
+        <bdi id={`learner-name-${learner.id}`}>{learner.name}</bdi>
         {active && <span className="badge">active</span>}
       </span>
       <button
         ref={renameRef}
+        id={`rename-button-${learner.id}`}
         type="button"
-        aria-label={`Rename ${learner.name}`}
+        aria-labelledby={`rename-button-${learner.id} learner-name-${learner.id}`}
         onClick={() => {
           onMessage(null);
           setName(learner.name);
@@ -432,7 +433,15 @@ export function SettingsPage() {
           <Link to="/guide" className="button">
             Open the guide
           </Link>
+          <Link to="/help" className="button">
+            Open Help
+          </Link>
         </div>
+      </section>
+
+      <section className="card settings-card" aria-labelledby="settings-usage">
+        <h2 id="settings-usage">Usage recording</h2>
+        <UsageRecording />
       </section>
 
       <AccountSection />

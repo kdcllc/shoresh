@@ -145,7 +145,7 @@ describe('SettingsPage', () => {
     expect(sample.textContent).toBe('שלום');
   });
 
-  it('shows six groups with the learner and data messages inside their own group', async () => {
+  it('shows seven groups with the learner and data messages inside their own group', async () => {
     const user = await renderApp();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Appearance',
@@ -153,6 +153,7 @@ describe('SettingsPage', () => {
       'Learners',
       'Your data',
       'Guide',
+      'Usage recording',
       'About',
     ]);
     const learners = screen.getByRole('region', { name: 'Learners' });
@@ -326,6 +327,32 @@ describe('SettingsPage', () => {
     expect((await listLearners()).map((l) => l.name)).toEqual(['Avi', 'Dana']);
     // Adding a learner does not switch to it.
     expect(banner().getByText('Avi', { selector: 'bdi' })).toBeInTheDocument();
+  });
+
+  it('hands out the export file without ever putting a link with a file name into the page', async () => {
+    const me = await ensureDefaultLearner();
+    await addWord(me.id, input(SEFER, 'book'));
+    const { downloads } = stubDownload();
+    const user = await renderApp();
+    expect(banner().getByText('Me', { selector: 'bdi' })).toBeInTheDocument();
+    const seen: string[] = [];
+    const watch = new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of Array.from(r.addedNodes)) {
+          if (n instanceof Element && (n.matches('a[download]') || n.querySelector('a[download]'))) seen.push('added');
+        }
+        if (r.type === 'attributes' && r.target instanceof Element && r.target.matches('a[download]')) seen.push('attribute');
+      }
+    });
+    watch.observe(document, { subtree: true, childList: true, attributes: true });
+    await user.click(screen.getByRole('button', { name: 'Export my words' }));
+    await waitFor(() => expect(downloads).toHaveLength(1));
+    await waitFor(() => expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:shoresh-test'));
+    // Pending records are delivered here; none may name a download link.
+    expect([...seen, ...watch.takeRecords().map(() => 'late')]).toEqual([]);
+    expect(document.querySelector('a[download]')).toBeNull();
+    watch.disconnect();
+    expect(downloads[0]).toMatch(/^shoresh-Me-\d{4}-\d{2}-\d{2}\.json$/);
   });
 
   it('exports and imports a learner through the Settings UI (round trip)', async () => {
@@ -658,5 +685,24 @@ describe('Settings: About', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await settleBusy();
     expect(held).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Usage recording', () => {
+  it('has its own section with the facts and the link to the Microsoft statement', async () => {
+    await renderApp();
+    const section = screen.getByRole('region', { name: 'Usage recording' });
+    expect(section).toHaveTextContent('Shoresh uses Microsoft Clarity to see how it is used');
+    expect(section).toHaveTextContent('All text on the screen is hidden');
+    expect(within(section).getByRole('link', { name: /Microsoft privacy statement/ })).toHaveAttribute('href', 'https://privacy.microsoft.com/privacystatement');
+  });
+
+  it('names the Rename button and the rename field from text on the page, not from an attribute', async () => {
+    const user = await renderApp();
+    const button = screen.getByRole('button', { name: 'Rename Me' });
+    expect(button).not.toHaveAttribute('aria-label');
+    await user.click(button);
+    const field = screen.getByRole('textbox', { name: 'New name for Me' });
+    expect(field).not.toHaveAttribute('aria-label');
   });
 });

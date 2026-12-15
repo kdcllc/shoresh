@@ -3,6 +3,7 @@
 // reachable on a phone without passing a wall of text.
 
 import { Icon, type IconName } from '../../components/Icon';
+import { UsageRecording } from './UsageRecording';
 import './welcome.css';
 
 const POINTS: { icon: IconName; text: string }[] = [
@@ -50,6 +51,7 @@ export function WelcomeDetails() {
           You can delete your account in Settings. That removes your account, your learner names, words, reviews and stories from our
           server; the words on this device stay here.
         </p>
+        <UsageRecording />
       </section>
     </div>
   );
