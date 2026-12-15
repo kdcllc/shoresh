@@ -17,6 +17,7 @@
     "test:watch": "vitest",
     "pealim": "node scripts/pealim-words.ts",
     "build:api": "node api/build.mjs",
+    "api:local": "npm run build:api && node -e \"const f=require('fs');const t='api/deploy/local.settings.json';if(!f.existsSync(t))f.copyFileSync('api/local.settings.example.json',t)\" && cd api/deploy && func start",
     "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run build:api"
   },
   "dependencies": {

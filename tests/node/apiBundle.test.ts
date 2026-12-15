@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -22,16 +22,26 @@ function filesUnder(dir: string): string[] {
     .map((entry) => join(entry.parentPath, entry.name).slice(dir.length + 1));
 }
 
-beforeAll(() => {
-  work = mkdtempSync(join(tmpdir(), 'shoresh-bundle-'));
-  mkdirSync(join(work, 'api'));
-  for (const name of ['build.mjs', 'host.json', 'src']) cpSync(join(ROOT, 'api', name), join(work, 'api', name), { recursive: true });
+/** A private copy of the API sources with the repository's node_modules linked in. */
+function makeWork(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'shoresh-bundle-'));
+  mkdirSync(join(dir, 'api'));
+  for (const name of ['build.mjs', 'host.json', 'src']) cpSync(join(ROOT, 'api', name), join(dir, 'api', name), { recursive: true });
   // The API reads the shared types and the Pealim page parser from src/domain.
-  mkdirSync(join(work, 'src'));
-  cpSync(join(ROOT, 'src', 'domain'), join(work, 'src', 'domain'), { recursive: true });
-  symlinkSync(join(ROOT, 'node_modules'), join(work, 'node_modules'), 'dir');
-  const run = spawnSync(process.execPath, [join(work, 'api', 'build.mjs')], { cwd: work, encoding: 'utf8', env: { ...process.env, GITHUB_SHA: '' } });
-  build = { status: run.status, output: `${run.stdout}\n${run.stderr}` };
+  mkdirSync(join(dir, 'src'));
+  cpSync(join(ROOT, 'src', 'domain'), join(dir, 'src', 'domain'), { recursive: true });
+  symlinkSync(join(ROOT, 'node_modules'), join(dir, 'node_modules'), 'dir');
+  return dir;
+}
+
+function runBuild(dir: string): { status: number | null; output: string } {
+  const run = spawnSync(process.execPath, [join(dir, 'api', 'build.mjs')], { cwd: dir, encoding: 'utf8', env: { ...process.env, GITHUB_SHA: '' } });
+  return { status: run.status, output: `${run.stdout}\n${run.stderr}` };
+}
+
+beforeAll(() => {
+  work = makeWork();
+  build = runBuild(work);
   deploy = join(work, 'api', 'deploy');
 }, 60_000);
 
@@ -80,4 +90,52 @@ describe('the API deploy bundle built by api/build.mjs', () => {
       expect(text, files[index]).not.toContain('W/"${this.counter}"');
     }
   });
+});
+
+describe('a rebuild of the API deploy folder', () => {
+  const dirs: string[] = [];
+  const fresh = (): string => {
+    const dir = makeWork();
+    dirs.push(dir);
+    return dir;
+  };
+
+  afterAll(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('keeps an existing local.settings.json byte-identical and removes any other stale file', () => {
+    const dir = fresh();
+    const target = join(dir, 'api', 'deploy');
+    mkdirSync(target, { recursive: true });
+    const settings = Buffer.from('{\r\n  "IsEncrypted": false,\n  "Values": { "MARKER": "kept ש" }\n}  ');
+    writeFileSync(join(target, 'local.settings.json'), settings);
+    writeFileSync(join(target, 'stale.txt'), 'old');
+    const run = runBuild(dir);
+    expect(run.status, run.output).toBe(0);
+    expect(readFileSync(join(target, 'local.settings.json')).equals(settings)).toBe(true);
+    expect(existsSync(join(target, 'stale.txt'))).toBe(false);
+    expect(existsSync(join(target, 'dist', 'functions', 'health.js'))).toBe(true);
+  }, 60_000);
+
+  it('keeps local.settings.json when the build fails on a broken API source', () => {
+    const dir = fresh();
+    const target = join(dir, 'api', 'deploy');
+    mkdirSync(target, { recursive: true });
+    writeFileSync(join(target, 'local.settings.json'), '{"Values":{"MARKER":"still here"}}');
+    writeFileSync(join(target, 'stale.txt'), 'old');
+    appendFileSync(join(dir, 'api', 'src', 'functions', 'health.ts'), '\nexport const = ;\n');
+    const run = runBuild(dir);
+    expect(run.status).not.toBe(0);
+    expect(readFileSync(join(target, 'local.settings.json'), 'utf8')).toBe('{"Values":{"MARKER":"still here"}}');
+    expect(existsSync(join(target, 'stale.txt'))).toBe(false);
+  }, 60_000);
+
+  it('produces no local.settings.json in a folder that never had one', () => {
+    const dir = fresh();
+    const run = runBuild(dir);
+    expect(run.status, run.output).toBe(0);
+    expect(existsSync(join(dir, 'api', 'deploy', 'local.settings.json'))).toBe(false);
+    expect(existsSync(join(dir, 'api', 'deploy', 'host.json'))).toBe(true);
+  }, 60_000);
 });
