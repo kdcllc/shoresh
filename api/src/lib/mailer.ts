@@ -13,8 +13,10 @@ export interface EmailMessage {
   recipients: { to: Array<{ address: string }> };
   content: { subject: string; plainText: string; html: string };
 }
-/** The slice of EmailClient used here. beginSend returns once the send is accepted; its result is never awaited. */
-export interface EmailClientLike { beginSend(message: EmailMessage): Promise<unknown> }
+/** The slice of EmailClient used here. beginSend sends once, then asks for the status once; its result is never awaited.
+ * onResponse is called for every HTTP answer, the first one being the answer to the send request. */
+export interface EmailSendOptions { onResponse?: (response: { status: number }) => void }
+export interface EmailClientLike { beginSend(message: EmailMessage, options?: EmailSendOptions): Promise<unknown> }
 
 function escapeHtml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
@@ -54,12 +56,16 @@ export function createAzureMailer(
   let client: EmailClientLike | undefined;
   return {
     async sendCode(to, code) {
+      // Only the answer to the send request counts: the SDK's status request that follows may fail after Azure accepted the mail.
+      let sendStatus: number | undefined;
+      const onResponse = (response: { status: number }) => { sendStatus ??= response.status; };
       try {
         client ??= createClient(connectionString);
-        await client.beginSend({ senderAddress: sender, recipients: { to: [{ address: to }] }, content: renderCodeEmail(code) });
+        await client.beginSend({ senderAddress: sender, recipients: { to: [{ address: to }] }, content: renderCodeEmail(code) }, { onResponse });
         return 'sent';
       } catch (error) {
-        return statusOf(error) === 429 ? 'busy' : 'failed';
+        if (sendStatus === 202) return 'sent';
+        return (sendStatus ?? statusOf(error)) === 429 ? 'busy' : 'failed';
       }
     },
   };

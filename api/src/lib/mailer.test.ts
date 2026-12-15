@@ -1,7 +1,9 @@
 // @vitest-environment node
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EmailClient } from '@azure/communication-email';
-import { createAzureMailer, createConsoleMailer, renderCodeEmail, type EmailClientLike, type EmailMessage } from './mailer';
+import { createAzureMailer, createConsoleMailer, MAIL_CLIENT_OPTIONS, renderCodeEmail, type EmailClientLike, type EmailMessage } from './mailer';
 
 vi.mock('@azure/communication-email', () => ({ EmailClient: vi.fn(function () { return { beginSend: async () => ({}) }; }) }));
 
@@ -64,6 +66,53 @@ describe('default client', () => {
     const mailer = createAzureMailer('the-connection', 'noreply@example.test');
     expect(await mailer.sendCode('a@b.test', '000123')).toBe('sent');
     expect(EmailClient).toHaveBeenCalledWith('the-connection', { retryOptions: { maxRetries: 0 } });
+  });
+});
+
+describe('createAzureMailer with the real EmailClient against a local stub', () => {
+  // The real client sends once, then asks for the status once. The stub answers the send, then the status.
+  async function run(sendStatus: number, statusAnswer?: { status: number; body?: object }) {
+    const requests: string[] = [];
+    const server: Server = createServer((req, res) => {
+      requests.push(`${req.method} ${(req.url ?? '').split('?')[0]}`);
+      req.resume();
+      req.on('end', () => {
+        const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+        if (req.method === 'POST') {
+          const headers = { 'content-type': 'application/json', 'operation-location': `${base}/emails/operations/op1?api-version=2023-03-31` };
+          res.writeHead(sendStatus, headers);
+          res.end(JSON.stringify(sendStatus === 202 ? { id: 'op1', status: 'Running' } : { error: { code: 'x', message: 'x' } }));
+        } else {
+          res.writeHead(statusAnswer?.status ?? 200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify(statusAnswer?.body ?? { id: 'op1', status: 'Succeeded' }));
+        }
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const actual = await vi.importActual<typeof import('@azure/communication-email')>('@azure/communication-email');
+      const port = (server.address() as AddressInfo).port;
+      const connection = `endpoint=http://127.0.0.1:${port}/;accesskey=c2VjcmV0`;
+      const mailer = createAzureMailer(connection, 'noreply@example.test', (cs) =>
+        new actual.EmailClient(cs, { ...MAIL_CLIENT_OPTIONS, allowInsecureConnection: true }));
+      const result = await mailer.sendCode('a@b.test', '000123');
+      return { result, sends: requests.filter((r) => r.startsWith('POST')).length };
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }
+
+  it('says sent when the send was accepted, whatever the status request then says', async () => {
+    expect(await run(202, { status: 200 })).toEqual({ result: 'sent', sends: 1 });
+    expect(await run(202, { status: 429 })).toEqual({ result: 'sent', sends: 1 });
+    expect(await run(202, { status: 500 })).toEqual({ result: 'sent', sends: 1 });
+    expect(await run(202, { status: 200, body: { id: 'op1', status: 'Failed' } })).toEqual({ result: 'sent', sends: 1 });
+  });
+
+  it('gives busy for a refused 429 and failed for other refusals, with one send each', async () => {
+    expect(await run(429)).toEqual({ result: 'busy', sends: 1 });
+    expect(await run(400)).toEqual({ result: 'failed', sends: 1 });
+    expect(await run(500)).toEqual({ result: 'failed', sends: 1 });
   });
 });
 
