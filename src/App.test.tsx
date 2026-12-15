@@ -130,6 +130,7 @@ describe('App shell', () => {
     ['/roots', 'Roots'],
     ['/roots/כתב', 'Root'],
     ['/stories', 'Stories'],
+    ['/guide', 'Guide'],
     ['/settings', 'Settings'],
     ['/nowhere', 'Page not found'],
   ])('sets the document title for %s', async (path, title) => {

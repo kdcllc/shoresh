@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addLearner, addWord, db, listWords } from './db';
+import { addLearner, addWord, db, listWords, subscribeOutbox } from './db';
+import { readOutbox } from './syncStore';
 import { planImport, saveImport, type PlannedRow } from './importWords';
 import { toSearchKey } from '../domain/hebrew';
 import type { ImportRow } from '../domain/importParse';
@@ -299,5 +300,128 @@ describe('saveImport', () => {
     // Without the forced failure the same plan saves every row.
     expect(await saveImport(me.id, plan, 'Pealim')).toEqual({ added: 3 });
     expect(await db.reviews.count()).toBe(6);
+  });
+});
+
+describe('distinguishNiqqud', () => {
+  // Same letters, two vowelled spellings.
+  const A = 'שָׁלוֹם';
+  const B = 'שְׁלוֹם';
+
+  it('without the option the second vowelled spelling is a duplicate', async () => {
+    const me = await addLearner('Me');
+    await addWord(me.id, input(A, 'peace'));
+    const plan = await planImport(me.id, [row(1, B, 'peace')]);
+    expect(plan[0]?.status).toBe('duplicate');
+    const same = await planImport(me.id, [row(1, A, 'peace'), row(2, B, 'peace')]);
+    expect(same.map((r) => r.status)).toEqual(['duplicate', 'duplicate']);
+  });
+
+  it('with the option two vowelled spellings are both new, in the plan and in the save', async () => {
+    const me = await addLearner('Me');
+    await addWord(me.id, input(A, 'peace'));
+    const plan = await planImport(me.id, [row(1, B, 'peace'), row(2, B, 'again')], { distinguishNiqqud: true });
+    expect(plan.map((r) => r.status)).toEqual(['new', 'duplicate']);
+    const result = await saveImport(me.id, plan, undefined, { distinguishNiqqud: true });
+    expect(result.added).toBe(1);
+    expect((await wordsOf(me.id)).map((w) => w.hebrew).sort()).toEqual([A, B].sort());
+    // Without the option the save skips the second spelling.
+    const other = await addLearner('Other');
+    await addWord(other.id, input(A, 'peace'));
+    expect((await saveImport(other.id, plan)).added).toBe(0);
+  });
+
+  it('a spelling without niqqud, or the same Hebrew in another NFC order, is still a duplicate', async () => {
+    const me = await addLearner('Me');
+    await addWord(me.id, input(A, 'peace'));
+    const bare = await planImport(me.id, [row(1, 'שלום', 'peace')], { distinguishNiqqud: true });
+    expect(bare[0]?.status).toBe('duplicate');
+    // Shin + qamats + shin dot (U+05C1) vs shin + shin dot + qamats: equal after NFC.
+    const reordered = 'שׁ' + 'ָ' + 'לוֹם';
+    const original = 'ש' + 'ָ' + 'ׁ' + 'לוֹם';
+    expect(reordered).not.toBe(original);
+    const other = await addLearner('Other');
+    await addWord(other.id, input(original, 'peace'));
+    const plan = await planImport(other.id, [row(1, reordered, 'peace')], { distinguishNiqqud: true });
+    expect(plan[0]?.status).toBe('duplicate');
+  });
+});
+
+describe('saveImport outbox', () => {
+  it('records each word and its two reviews in the same transaction, and nothing when the save fails', async () => {
+    const me = await addLearner('Me');
+    await db.outbox.clear();
+    const plan = await planImport(me.id, [row(1, KELEV, 'dog'), row(2, HATUL, 'cat')]);
+    vi.spyOn(db.reviews, 'bulkAdd').mockRejectedValueOnce(new Error('disk full'));
+    await expect(saveImport(me.id, plan)).rejects.toThrow('disk full');
+    expect(await db.outbox.count()).toBe(0);
+    await saveImport(me.id, plan);
+    const tables = (await db.outbox.toArray()).map((r) => r.table).sort();
+    expect(tables).toEqual(['reviews', 'reviews', 'reviews', 'reviews', 'words', 'words']);
+  });
+});
+
+describe('saveImport outbox listeners', () => {
+  it('calls a listener exactly once, after the commit, for several words', async () => {
+    const me = await addLearner('Me');
+    const plan = await planImport(me.id, [row(1, KELEV, 'dog'), row(2, HATUL, 'cat'), row(3, MELEKH, 'king')]);
+    const seen: number[] = [];
+    const stop = subscribeOutbox(() => {
+      seen.push(0);
+    });
+    // Not yet called while the transaction is still running.
+    const before = seen.length;
+    const done = saveImport(me.id, plan);
+    expect(seen.length).toBe(before);
+    await done;
+    stop();
+    expect(seen.length).toBe(1);
+    expect(await db.words.count()).toBe(3);
+  });
+
+  it('never calls a listener, and leaves no rows, when the third of three words fails', async () => {
+    for (const reading of [false, true]) {
+      await db.delete();
+      await db.open();
+      const me = await addLearner('Me');
+      await db.outbox.clear();
+      const plan = await planImport(me.id, [row(1, KELEV, 'dog'), row(2, HATUL, 'cat'), row(3, MELEKH, 'king')]);
+      const listener = vi.fn(() => {
+        if (reading) void readOutbox(99);
+      });
+      const stop = subscribeOutbox(listener);
+      const original = db.reviews.bulkAdd.bind(db.reviews);
+      let calls = 0;
+      const spy = vi.spyOn(db.reviews, 'bulkAdd').mockImplementation(((...args: Parameters<typeof original>) => {
+        calls += 1;
+        if (calls === 3) return Promise.reject(new Error('disk full'));
+        return original(...args);
+      }) as typeof original);
+      await expect(saveImport(me.id, plan)).rejects.toThrow('disk full');
+      await new Promise((r) => setTimeout(r, 20));
+      stop();
+      spy.mockRestore();
+      expect(calls).toBe(3);
+      expect(listener).not.toHaveBeenCalled();
+      expect(await db.words.count()).toBe(0);
+      expect(await db.reviews.count()).toBe(0);
+      expect(await db.outbox.count()).toBe(0);
+    }
+  });
+
+  it('a listener that reads the outbox does not break the import', async () => {
+    const me = await addLearner('Me');
+    const plan = await planImport(me.id, [row(1, KELEV, 'dog'), row(2, HATUL, 'cat')]);
+    let read = 0;
+    const stop = subscribeOutbox(() => {
+      void readOutbox(99).then((c) => {
+        read = c.length;
+      });
+    });
+    expect((await saveImport(me.id, plan)).added).toBe(2);
+    await new Promise((r) => setTimeout(r, 20));
+    stop();
+    expect(read).toBe(1 + 2 + 4);
+    expect(await db.words.count()).toBe(2);
   });
 });

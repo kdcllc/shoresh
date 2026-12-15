@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # One-time owner setup for hosting Shoresh at https://shoresh.moedim.dev.
-# Creates the resource group, the Static Web App, the DNS record, the custom domain and the
-# GitHub sign-in identities from infra/setup.bicep, then stores their IDs as GitHub
-# repository variables. Safe to run again.
+# Creates the resource group, the Static Web App, the DNS record, the custom domain, the
+# GitHub sign-in identities, the storage account, the sender address shoresh@moedim.dev and the
+# API settings from infra/setup.bicep, then stores the identity IDs as GitHub
+# repository variables. Safe to run again. Before it changes anything it checks that the email
+# domain is verified and linked to the Communication Services resource.
 #
 # Usage: infra/setup.sh [--what-if]
 #   --what-if  preview only: changes nothing in Azure or GitHub.
 # Needs: az (az login) and gh (gh auth login), run from a working copy of this repository,
 # by someone who may create resources and role assignments (Owner).
-# The site's deployment token is never read or printed.
+# The site's deployment token and the storage and email keys are never read or printed here;
+# Azure puts the keys into the site's settings itself.
 set -euo pipefail
 
 usage="usage: infra/setup.sh [--what-if]"
@@ -26,6 +29,10 @@ SITE="swa-shoresh"
 ZONE="moedim.dev"
 ZONE_RG="moedim-rg"
 RECORD="shoresh"
+EMAIL_RG="rg-trip-planner"
+EMAIL_SERVICE="email-3i2mi47qegi24"
+ACS="acs-3i2mi47qegi24"
+EMAIL_DOMAIN="moedim.dev"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
 stop() { echo "Stopped: $*" >&2; exit 1; }
@@ -43,6 +50,22 @@ echo "Active Azure subscription: $sub_name"
 
 az network dns zone show --resource-group "$ZONE_RG" --name "$ZONE" --output none >/dev/null 2>&1 \
   || stop "DNS zone $ZONE (resource group $ZONE_RG) is not in this subscription. Switch with: az account set --subscription <name>"
+
+# The sign-in codes are sent from an existing email domain: it must be verified and linked to the
+# Communication Services resource. These are reads only.
+az extension show --name communication >/dev/null 2>&1 || stop "the Azure CLI extension 'communication' is missing. Run: az extension add --name communication"
+domain_status=$(az communication email domain show --resource-group "$EMAIL_RG" --email-service-name "$EMAIL_SERVICE" \
+  --domain-name "$EMAIL_DOMAIN" --query verificationStates.Domain.status --output tsv 2>/dev/null) \
+  || stop "email domain $EMAIL_DOMAIN (email service $EMAIL_SERVICE, resource group $EMAIL_RG) is not in this subscription. Switch with: az account set --subscription <name>"
+[ "$domain_status" = "Verified" ] \
+  || stop "email domain $EMAIL_DOMAIN is not verified (its domain status is '${domain_status:-unknown}'). Finish its DNS verification first."
+domain_id=$(az communication email domain show --resource-group "$EMAIL_RG" --email-service-name "$EMAIL_SERVICE" \
+  --domain-name "$EMAIL_DOMAIN" --query id --output tsv 2>/dev/null) \
+  || stop "could not read the id of email domain $EMAIL_DOMAIN."
+linked=$(az communication show --name "$ACS" --resource-group "$EMAIL_RG" --query linkedDomains --output tsv 2>/dev/null) \
+  || stop "Communication Services resource $ACS (resource group $EMAIL_RG) is not in this subscription. Switch with: az account set --subscription <name>"
+printf '%s\n' "$linked" | tr '[:upper:]' '[:lower:]' | grep -qxF "$(printf '%s' "$domain_id" | tr '[:upper:]' '[:lower:]')" \
+  || stop "email domain $EMAIL_DOMAIN is not linked to $ACS. Link it in the Azure portal (Communication Services, Email, Domains) first."
 
 prefix=$(gh api "repos/{owner}/{repo}/actions/oidc/customization/sub" --jq .sub_claim_prefix 2>/dev/null || true)
 if [ -z "$prefix" ] || [ "$prefix" = "null" ]; then

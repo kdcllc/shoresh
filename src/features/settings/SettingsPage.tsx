@@ -1,26 +1,19 @@
 // Settings: theme, niqqud display, learner profiles, and JSON export/import of a learner's words.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
 import { exportLearner, importLearner } from '../../data/exportImport';
 import type { Learner } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../../state/theme';
+import { useBusy } from '../../state/appUpdate';
+import { download, fileSafe, localDate } from '../../state/AccountState';
+import { AccountSection } from '../account/AccountSection';
+import { AboutSection } from './AboutSection';
 import './settings.css';
 
 const NOT_SHORESH = 'Not a Shoresh export file';
-
-/** Local date as yyyy-mm-dd. */
-function localDate(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/** Characters that no file system accepts in a file name are replaced with "-". */
-function fileSafe(name: string): string {
-  const safe = name.replace(/[\\/:*?"<>|]/g, '-').trim();
-  return safe === '' ? 'learner' : safe;
-}
 
 function exportFileName(learnerName: string, now: Date): string {
   return `shoresh-${fileSafe(learnerName)}-${localDate(now)}.json`;
@@ -109,6 +102,7 @@ function LearnerRow({
   const [name, setName] = useState(learner.name);
   const [error, setError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  useBusy('rename', editing && name !== learner.name);
   const renameRef = useRef<HTMLButtonElement>(null);
   // What to focus after the next render: the name box (opening) or the Rename button (closing).
   const focusNext = useRef<'input' | 'rename' | null>(null);
@@ -224,6 +218,7 @@ export function SettingsPage() {
   const newNameRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const adding = useRef(false);
+  useBusy('new-learner', newName !== '');
 
   // A control loses focus when it is disabled: the one that started the work gets it back.
   const refocus = useRef<HTMLElement | null>(null);
@@ -274,16 +269,7 @@ export function SettingsPage() {
     setBusy(true);
     try {
       const file = await exportLearner(learner.id);
-      const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = exportFileName(learner.name, new Date());
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      // Revoke later: revoking right after click() can cancel the download in some browsers.
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      download(JSON.stringify(file, null, 2), exportFileName(learner.name, new Date()));
       setDataMessage({ kind: 'ok', text: `Exported ${file.words.length} words.` });
     } catch (err) {
       setDataMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Export failed' });
@@ -438,6 +424,20 @@ export function SettingsPage() {
         </div>
         <MessageLine message={dataMessage} />
       </section>
+
+      <section className="card settings-card" aria-labelledby="settings-guide">
+        <h2 id="settings-guide">Guide</h2>
+        <p>Five short steps on adding words, review, roots, stories and using Shoresh offline.</p>
+        <div className="actions">
+          <Link to="/guide" className="button">
+            Open the guide
+          </Link>
+        </div>
+      </section>
+
+      <AccountSection />
+
+      <AboutSection />
     </section>
   );
 }

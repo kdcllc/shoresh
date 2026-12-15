@@ -13,6 +13,7 @@ import { formatRoot } from '../../domain/roots';
 import { grade } from '../../domain/srs';
 import type { ReviewGrade, ReviewState, Word } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
+import { setBusy } from '../../state/busy';
 import { formatInterval } from './interval';
 import './review.css';
 
@@ -116,6 +117,15 @@ export function ReviewPage() {
   const cards = ready ? loaded.cards : [];
   const card = cards[index];
   const total = cards.length;
+
+  // A card or the summary is on screen: a sync waits, so it never restarts the session.
+  // A layout effect: a review that is left stops being busy before the next screen is laid out.
+  const onScreen = ready && (summary !== null || card !== undefined);
+  useLayoutEffect(() => {
+    if (!onScreen) return undefined;
+    setBusy('review', true);
+    return () => setBusy('review', false);
+  }, [onScreen]);
 
   // Moves focus once the element it belongs to exists (never on first load).
   useLayoutEffect(() => {

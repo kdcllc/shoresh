@@ -1,7 +1,8 @@
 name: CI
 
 # Lint, type-check, test and build. Runs on every pull request, and deploy.yml calls it before a deploy.
-# When it is not run by a pull request it uploads dist as the artifact "dist" for the deploy.
+# When it is not run by a pull request it uploads dist as the artifact "dist" and the prebuilt API
+# (api/deploy) as the artifact "api" for the deploy.
 # Reads no variables or secrets and deploys nothing.
 on:
   pull_request:
@@ -40,11 +41,23 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Build the API
+        run: npm run build:api
+
       - name: Upload the build
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload the API
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: api
+          path: api/deploy
           if-no-files-found: error
           retention-days: 1

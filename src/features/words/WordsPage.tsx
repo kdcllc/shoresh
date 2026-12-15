@@ -154,6 +154,9 @@ export function WordsPage() {
               <Link to="/roots" className="button">
                 Browse the root list
               </Link>
+              <Link to="/guide" className="button">
+                Open the guide
+              </Link>
             </>
           }
         />

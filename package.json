@@ -1,7 +1,7 @@
 {
   "name": "shoresh",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "Hebrew learning PWA: vocabulary review, word roots (shoresh) and stories from the words you know.",
   "engines": {
@@ -15,7 +15,10 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "pealim": "node scripts/pealim-words.ts",
+    "build:api": "node api/build.mjs",
+    "api:local": "npm run build:api && node -e \"const f=require('fs');const t='api/deploy/local.settings.json';if(!f.existsSync(t))f.copyFileSync('api/local.settings.example.json',t)\" && cd api/deploy && func start",
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run build:api"
   },
   "dependencies": {
     "@fontsource/noto-sans-hebrew": "^5.3.1",
@@ -25,6 +28,9 @@
     "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
+    "@azure/communication-email": "^1.1.0",
+    "@azure/data-tables": "^13.3.2",
+    "@azure/functions": "^4.17.1",
     "@eslint/js": "^10.0.1",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
@@ -33,6 +39,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",

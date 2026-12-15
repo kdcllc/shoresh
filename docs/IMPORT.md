@@ -1,22 +1,56 @@
 # Importing words
 
-Shoresh can add many words at once from text you paste or a file you pick. Open
-**Words → Import words**. The screen has two steps: **Add your list** (paste or pick,
-then press **Preview**) and **Check the words** (look over the list, then press **Import**).
+Shoresh can add many words at once. Open **Words → Import words**. The screen has two
+tabs: **Look up words** (type words and pick from Pealim's matches, described below) and
+**Paste or file** (text you paste or a file you pick). The paste tab has two steps: **Add
+your list** (paste or pick, then press **Preview**) and **Check the words** (look over the
+list, then press **Import**).
 
 This is not the same as **Settings → Import**, which loads a Shoresh export file (a
 learner's whole data) on another device. See `docs/DATA_MODEL.md` for that.
 
-## Shoresh fetches nothing
+## What Shoresh fetches
 
-Shoresh never connects to Pealim, Duolingo or any other site. It cannot read your
-Duolingo account or download Pealim pages. It reads only the text you paste or type into
-the box, or the file you pick. The words you import stay in this browser, like the rest of
-your data.
+The **Paste or file** tab fetches nothing. It reads only the text you paste or type into
+the box, or the file you pick. Shoresh never connects to Duolingo and cannot read your
+Duolingo account.
+
+The **Look up words** tab is the one place Shoresh reaches Pealim. When you are signed in
+and press **Look up**, the words you typed are sent, one at a time, to the Shoresh API,
+which asks Pealim for each one. Only the word you typed is sent, along with your sign-in, and only the entries you pick
+are saved, to your own list. Imported words are part of your data: they sync to your account
+like the rest.
+
+## Look up words
+
+1. On **Words → Import words**, stay on the **Look up words** tab.
+2. Type English or Hebrew words in **Words to look up**, separated by commas or new lines
+   (up to 20 at a time). Press **Look up**, or press Enter in the box.
+3. Each word shows Pealim's matches. Several variations of one word can come back,
+   including ones that differ only in niqqud. The best match is ticked for you; tick or
+   untick any others, so you can pick several at once. **Other results** lists the
+   rest of Pealim's results.
+4. Press **Add N words**. Shoresh says "Added N words" with **Go to words** and **Start
+   review**.
+
+Words you already have show **Already have** and cannot be ticked. Two entries with the same
+spelling cannot both be ticked. **Stop** ends a running lookup and **Look up the rest**
+carries on with the words not yet looked up.
+
+Limits, set by the API (`api/src/functions/pealim.ts`):
+
+- One lookup a second for everyone together, and 300 lookups per account per day. The
+  screen spaces its requests to fit and waits when the server asks it to.
+- If Pealim answers with a 403 or 429, the lookup pauses for 10 minutes for everyone.
+- Lookups work only when you are signed in.
+
+Saved lookups are imported like pasted text, with the source **Pealim**.
 
 ## Step by step
 
-1. On the **Words** page, press **Import words**.
+This is the **Paste or file** tab.
+
+1. On the **Words** page, press **Import words**, then open the **Paste or file** tab.
 2. Under **Add your list**, paste your words into **Paste words**, or use **Or choose a
    file** to pick a `.csv`, `.tsv` or `.txt` file. A file's text is put into the box.
 3. Choose the **Source**: Pealim, Duolingo or Other. With Other, type a **Source name**,
@@ -134,8 +168,8 @@ English `hello`.
 
 ## How to copy from Pealim
 
-You copy the pages yourself in your browser, for your own study; Shoresh only reads what
-you paste.
+You copy the pages yourself in your browser, for your own study; the **Paste or file** tab only
+reads what you paste.
 
 - **A dictionary table**: on a Pealim page that lists words in a table, select from the
   **Word** heading down to the last row you want, copy (Ctrl+C, or Cmd+C on a Mac), and
@@ -145,6 +179,29 @@ you paste.
   Pealim's search for that root), select the results, copy them and paste them.
 
 Choose **Pealim** as the source.
+
+### Starting from English or Hebrew words
+
+With the source code on a computer (Node 22), a script looks English or Hebrew words up on
+Pealim and writes a file to import. It is a separate command-line tool, and the app does
+not use it.
+
+```bash
+npm run pealim -- book "ice cream" "to walk"
+npm run pealim -- --file my-words.txt --out pealim-words-unit3.tsv
+```
+
+A list file has one word or phrase per line; lines starting with `#` are skipped. Then open
+**Words → Import words**, choose the `.tsv` file and the source **Pealim**.
+
+- Each word gets its closest match. The script prints the other matches; add `--all` to write
+  them too and untick what you do not want in the preview.
+- `to walk` finds only verbs; `walk` prefers a noun or adjective and falls back to the verb.
+- A word that is not one of an entry's meanings is not written; the nearest results are printed.
+- Lookups run one at a time, a second apart (`--delay-ms` changes this), and stop if Pealim
+  refuses a request.
+- The file is for your own study. Do not commit or publish it: `pealim-words*.tsv` is ignored
+  by git.
 
 ## How to bring in Duolingo words
 
@@ -179,6 +236,11 @@ changes or merges your existing words. Importing the same list twice adds nothin
 second time. If two different words are spelled the same, add the second one by hand
 with **Add word**.
 
+The **Look up words** tab treats niqqud differently: two words with the same letters whose
+niqqud differs are kept as separate words, not duplicates. It is still **Already have**
+when the niqqud is the same, or when either word has no niqqud (`חדר` and `חֶדֶר`). The
+paste tab matches as described above.
+
 ## Limits
 
 - **2,000 rows per import.** Longer input is cut to the first 2,000 rows, and the
@@ -192,6 +254,13 @@ with **Add word**.
   `MAX_IMPORT_ROWS`).
 - `src/data/importWords.ts`: duplicate check, seed fill-in and the one-transaction save
   (`planImport`, `saveImport`).
-- `src/features/words/ImportPage.tsx` and `src/features/words/clipboard.ts`: the screen,
-  the 1 MB file check, and turning a pasted HTML table into tab-separated text.
+- `src/features/words/ImportPage.tsx` and `src/features/words/clipboard.ts`: the screen
+  with its two tabs, the 1 MB file check, and turning a pasted HTML table into
+  tab-separated text.
+- `src/features/words/PealimLookup.tsx`: the **Look up words** tab (pacing, retries,
+  ticking, saving).
+- `src/domain/pealim.ts`: reads a Pealim search page and ranks the matches (shared by the
+  API and the script).
+- `api/src/functions/pealim.ts`: the signed-in `GET /api/pealim?q=` lookup and its limits.
+- `scripts/pealim-words.ts`: the English or Hebrew lookup script (not part of the app).
 - `tests/importFlow.test.tsx`: the end-to-end import flow.

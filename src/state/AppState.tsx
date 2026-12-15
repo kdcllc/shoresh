@@ -1,7 +1,7 @@
 // App-wide state: the learner profiles, the active learner and the niqqud setting.
 // Data lives in IndexedDB (src/data/db.ts); this provider keeps the UI in step with it.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   addLearner as dbAddLearner,
   ensureDefaultLearner,
@@ -11,6 +11,7 @@ import {
   setSetting,
 } from '../data/db';
 import type { Learner } from '../domain/types';
+import { useAccount } from './AccountState';
 
 /** Settings keys used by the provider. */
 const ACTIVE_LEARNER_KEY = 'activeLearnerId';
@@ -29,6 +30,12 @@ export interface AppStateValue {
   refresh(): void;
   /** Increments whenever data changes through the provider, so pages can reload. */
   version: number;
+  /**
+   * Set when a sync moved the active learner (it was dropped, or put back under another name):
+   * `n` rises each time, so a screen can tell the learner once. `firstSync` is true when that
+   * sync was the one that added this device's words to the account.
+   */
+  learnerMoved: { n: number; name: string; renamed: boolean; firstSync: boolean } | null;
 }
 
 function missingProvider(): never {
@@ -46,6 +53,7 @@ const FALLBACK: AppStateValue = {
   setShowNiqqud: missingProvider,
   refresh: missingProvider,
   version: 0,
+  learnerMoved: null,
 };
 
 const AppStateContext = createContext<AppStateValue>(FALLBACK);
@@ -55,6 +63,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [showNiqqud, setShowNiqqudState] = useState(true);
   const [version, setVersion] = useState(0);
+  const [learnerMoved, setLearnerMoved] = useState<AppStateValue['learnerMoved']>(null);
+  // The learner the person chose, which stays the active one whenever it exists; what is active now; its name.
+  const wantedRef = useRef<string | null>(null);
+  const activeRef = useRef<string | null>(null);
+  const nameRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -66,8 +79,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         getSetting<boolean>(SHOW_NIQQUD_KEY, true),
       ]);
       if (cancelled) return;
+      const first = all.some((l) => l.id === storedId) ? storedId : fallback.id;
       setLearners(all);
-      setActiveId(all.some((l) => l.id === storedId) ? storedId : fallback.id);
+      wantedRef.current = first;
+      activeRef.current = first;
+      nameRef.current = all.find((l) => l.id === first)?.name ?? null;
+      setActiveId(first);
       setShowNiqqudState(storedNiqqud !== false);
     })();
     return () => {
@@ -75,13 +92,35 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const reloadLearners = useCallback(async () => {
+  /**
+   * `fromSync` is given when rows came from the account, so a moved or renamed active learner is
+   * announced; it resolves to true when they came with a finished first sync.
+   */
+  const reloadLearners = useCallback(async (fromSync?: Promise<boolean>) => {
     const all = await listLearners();
     setLearners(all);
+    const wanted = wantedRef.current;
+    const current = activeRef.current;
+    let next = current;
+    // The chosen learner is active again as soon as it exists; otherwise the first one stands in while it is gone.
+    if (wanted !== null && all.some((l) => l.id === wanted)) next = wanted;
+    else if (current !== null && !all.some((l) => l.id === current)) next = all[0]?.id ?? current;
+    const name = all.find((l) => l.id === next)?.name ?? null;
+    if (fromSync !== undefined && next !== null && name !== null && (next !== current || name !== nameRef.current)) {
+      const renamed = next === current;
+      void fromSync.then((firstSync) => setLearnerMoved((m) => ({ n: (m?.n ?? 0) + 1, name, renamed, firstSync })));
+    }
+    if (next !== current) {
+      activeRef.current = next;
+      setActiveId(next);
+    }
+    nameRef.current = name;
     setVersion((v) => v + 1);
   }, []);
 
   const switchLearner = useCallback(async (id: string) => {
+    wantedRef.current = id;
+    activeRef.current = id;
     setActiveId(id);
     setVersion((v) => v + 1);
     await setSetting(ACTIVE_LEARNER_KEY, id);
@@ -114,6 +153,16 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     void reloadLearners();
   }, [reloadLearners]);
 
+  // Rows pulled by a sync show up here, and only once nothing is in progress (the engine waits).
+  const { subscribeApplied } = useAccount();
+  useEffect(
+    () =>
+      subscribeApplied((firstSync) => {
+        void reloadLearners(firstSync);
+      }),
+    [subscribeApplied, reloadLearners],
+  );
+
   const value = useMemo<AppStateValue>(
     () => ({
       learner: learners.find((l) => l.id === activeId) ?? null,
@@ -125,8 +174,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       setShowNiqqud,
       refresh,
       version,
+      learnerMoved,
     }),
-    [learners, activeId, switchLearner, addLearner, renameLearner, showNiqqud, setShowNiqqud, refresh, version],
+    [learners, activeId, switchLearner, addLearner, renameLearner, showNiqqud, setShowNiqqud, refresh, version, learnerMoved],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

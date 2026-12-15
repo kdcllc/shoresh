@@ -1,10 +1,15 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import Dexie from 'dexie';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { addLearner, addWord, db, deleteWord, ensureDefaultLearner, getSetting, listLearners, listWords } from '../../data/db';
 import { exportLearner } from '../../data/exportImport';
 import { THEME_KEY } from '../../state/theme';
+import { ToastProvider } from '../../components/Toast';
+import { APP_BUILD, APP_VERSION, UPDATED_KEY } from '../../state/appUpdate';
+import { whenIdle } from '../../state/busy';
+import { UpdatedNotice } from './AboutSection';
 import type { ExportFile, WordInput } from '../../domain/types';
 
 // Original test words with full niqqud.
@@ -102,6 +107,13 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(listedHebrew()).toEqual([SEFER]));
   });
 
+  it('has Open the guide, which opens the Guide page', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('link', { name: 'Open the guide' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Guide' })).toBeInTheDocument();
+    expect(document.title).toBe('Guide · Shoresh');
+  });
+
   it('theme: System is the default, a change applies at once and survives a remount', async () => {
     const user = await renderApp();
     const group = screen.getByRole('radiogroup', { name: 'Theme' });
@@ -133,13 +145,15 @@ describe('SettingsPage', () => {
     expect(sample.textContent).toBe('שלום');
   });
 
-  it('shows four groups with the learner and data messages inside their own group', async () => {
+  it('shows six groups with the learner and data messages inside their own group', async () => {
     const user = await renderApp();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Appearance',
       'Hebrew',
       'Learners',
       'Your data',
+      'Guide',
+      'About',
     ]);
     const learners = screen.getByRole('region', { name: 'Learners' });
     const data = screen.getByRole('region', { name: 'Your data' });
@@ -488,7 +502,7 @@ describe('SettingsPage', () => {
       });
       const original = db.learners.add.bind(db.learners);
       vi.spyOn(db.learners, 'add').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
-        await gate;
+        await Dexie.waitFor(gate);
         return original(...args);
       }) as typeof original);
       await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Eli{Enter}');
@@ -525,5 +539,124 @@ describe('SettingsPage', () => {
     } finally {
       proto.scrollIntoView = before;
     }
+  });
+});
+
+async function settleBusy() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+describe('Settings: About', () => {
+  const setOnline = (online: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online);
+
+  function fakeWorker(over: { installing?: object | null; update?: () => Promise<void> } = {}) {
+    const registration = {
+      installing: over.installing ?? null,
+      waiting: null,
+      update: vi.fn(over.update ?? (() => Promise.resolve())),
+    };
+    const container = Object.assign(new EventTarget(), {
+      controller: {},
+      register: vi.fn(() => Promise.resolve(registration)),
+      getRegistration: vi.fn(() => Promise.resolve(registration)),
+    });
+    Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: container });
+    return registration;
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'serviceWorker');
+    window.sessionStorage.clear();
+  });
+
+  it('ends with About, naming the version and the build', async () => {
+    await renderApp();
+    const sections = screen.getAllByRole('region');
+    const about = screen.getByRole('region', { name: 'About' });
+    expect(sections[sections.length - 1]).toBe(about);
+    expect(within(about).getByText(`Version ${APP_VERSION} (${APP_BUILD})`)).toBeInTheDocument();
+  });
+
+  it('hides Check for updates in a browser without service workers', async () => {
+    await renderApp();
+    const about = screen.getByRole('region', { name: 'About' });
+    expect(within(about).getByText(/^Version /)).toBeInTheDocument();
+    expect(within(about).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('says you have the latest version', async () => {
+    fakeWorker();
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }));
+    expect(await screen.findByText('You have the latest version.')).toBeInTheDocument();
+  });
+
+  it('says Updating… when a new version is on its way', async () => {
+    fakeWorker({ installing: {} });
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }));
+    expect(await screen.findByText('Updating…')).toBeInTheDocument();
+  });
+
+  it('says the device is offline', async () => {
+    const registration = fakeWorker();
+    setOnline(false);
+    const user = await renderApp();
+    await user.click(screen.getByRole('button', { name: 'Check for updates' }));
+    expect(await screen.findByText(/You are offline/)).toBeInTheDocument();
+    expect(registration.update).not.toHaveBeenCalled();
+  });
+
+  it('shows "Updated to version X" once after an update reload', async () => {
+    window.sessionStorage.setItem(UPDATED_KEY, '1');
+    const { unmount } = render(
+      <ToastProvider>
+        <UpdatedNotice />
+      </ToastProvider>,
+    );
+    expect(await screen.findByText(`Updated to version ${APP_VERSION} (${APP_BUILD})`)).toBeInTheDocument();
+    expect(window.sessionStorage.getItem(UPDATED_KEY)).toBeNull();
+    unmount();
+    render(
+      <ToastProvider>
+        <UpdatedNotice />
+      </ToastProvider>,
+    );
+    await settleBusy();
+    expect(screen.queryByText(/Updated to version/)).not.toBeInTheDocument();
+  });
+
+  it('holds back an update while a new learner name is typed, and lets it go when it is cleared', async () => {
+    const user = await renderApp();
+    const idle = vi.fn();
+    const name = screen.getByRole('textbox', { name: 'New learner name' });
+    await user.type(name, 'Dana');
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).not.toHaveBeenCalled();
+    await user.clear(name);
+    await settleBusy();
+    expect(idle).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds back an update while a learner is being renamed, and lets it go on Cancel', async () => {
+    const user = await renderApp();
+    const idle = vi.fn();
+    await user.click(screen.getByRole('button', { name: 'Rename Me' }));
+    await settleBusy();
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).toHaveBeenCalledTimes(1); // opened but unchanged: nothing is lost by a reload
+    await user.type(screen.getByRole('textbox', { name: 'New name for Me' }), 'x');
+    const held = vi.fn();
+    whenIdle(held);
+    await settleBusy();
+    expect(held).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    await settleBusy();
+    expect(held).toHaveBeenCalledTimes(1);
   });
 });

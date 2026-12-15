@@ -2,6 +2,7 @@
 // Schema: docs/DATA_MODEL.md. Every words/reviews/stories query is scoped to one learner.
 
 import Dexie, { type EntityTable } from 'dexie';
+import type { SyncTable } from '../domain/api';
 import { toSearchKey } from '../domain/hebrew';
 import { parseRoot } from '../domain/roots';
 import { newReviewState } from '../domain/srs';
@@ -13,12 +14,26 @@ export interface SettingRow {
   value: unknown;
 }
 
+/** One row of the `outbox` table: a local change not yet pushed. A deletion is a row whose data row is gone. */
+export interface OutboxRow {
+  /** `<table>:<id>` */
+  key: string;
+  table: SyncTable;
+  id: string;
+  /** ISO 8601 UTC time of the change. */
+  changedAt: string;
+}
+
+/** The `settings` key holding the newest `changedAt` this device has pushed or applied. */
+export const SYNC_CLOCK_KEY = 'syncClock';
+
 export class ShoreshDB extends Dexie {
   learners!: EntityTable<Learner, 'id'>;
   words!: EntityTable<Word, 'id'>;
   reviews!: EntityTable<ReviewState, 'id'>;
   stories!: EntityTable<Story, 'id'>;
   settings!: EntityTable<SettingRow, 'key'>;
+  outbox!: EntityTable<OutboxRow, 'key'>;
 
   constructor() {
     super('shoresh');
@@ -29,10 +44,66 @@ export class ShoreshDB extends Dexie {
       stories: 'id, learnerId, createdAt',
       settings: 'key',
     });
+    this.version(2).stores({
+      outbox: 'key',
+    });
   }
 }
 
 export const db = new ShoreshDB();
+
+const MAX_DATE_MS = 8.64e15;
+const outboxListeners = new Set<() => void>();
+const notifying = new WeakSet<object>();
+
+/** Calls `listener` after a local change commits. Returns the function that stops it. */
+export function subscribeOutbox(listener: () => void): () => void {
+  outboxListeners.add(listener);
+  return () => {
+    outboxListeners.delete(listener);
+  };
+}
+
+function notifyOutbox(): void {
+  for (const listener of [...outboxListeners]) listener();
+}
+
+function validMs(iso: string | undefined): number | undefined {
+  if (iso === undefined) return undefined;
+  const ms = Date.parse(iso);
+  return Number.isNaN(ms) ? undefined : ms;
+}
+
+/**
+ * Puts outbox rows for `ids` of `table`, with `changedAt` = now, but always later than the
+ * outbox row already there and than the newest time this device pushed or applied.
+ * Must run inside an rw transaction that includes `db.outbox` and `db.settings`.
+ */
+export async function recordChanges(table: SyncTable, ids: readonly string[]): Promise<void> {
+  const unique = [...new Set(ids)];
+  if (unique.length === 0) return;
+  const keys = unique.map((id) => `${table}:${id}`);
+  const existing = await db.outbox.bulkGet(keys);
+  const clock = await db.settings.get(SYNC_CLOCK_KEY);
+  const clockMs = typeof clock?.value === 'string' ? validMs(clock.value) : undefined;
+  const nowMs = Date.now();
+  const rows = unique.map((id, i): OutboxRow => {
+    let ms = nowMs;
+    const own = validMs(existing[i]?.changedAt);
+    // A stored time too far ahead to add 1 ms to as a valid date is ignored, so a save never throws.
+    if (own !== undefined && own >= ms && own < MAX_DATE_MS) ms = own + 1;
+    if (clockMs !== undefined && clockMs >= ms && clockMs < MAX_DATE_MS) ms = clockMs + 1;
+    return { key: keys[i] as string, table, id, changedAt: new Date(ms).toISOString() };
+  });
+  await db.outbox.bulkPut(rows);
+  // Listen on the outermost transaction: it commits once, and not at all on a rollback.
+  let tx = Dexie.currentTransaction;
+  while (tx?.parent) tx = tx.parent;
+  if (tx && !notifying.has(tx)) {
+    notifying.add(tx);
+    tx.on('complete', notifyOutbox);
+  }
+}
 
 const DIRECTIONS: readonly ReviewDirection[] = ['he-en', 'en-he'];
 
@@ -90,23 +161,30 @@ export async function listLearners(): Promise<Learner[]> {
  * Runs in one rw transaction so concurrent calls (React StrictMode) create only one learner.
  */
 export async function ensureDefaultLearner(name = 'Me'): Promise<Learner> {
-  return db.transaction('rw', db.learners, async () => {
+  return db.transaction('rw', db.learners, db.outbox, db.settings, async () => {
     const first = sortLearners(await db.learners.toArray())[0];
     if (first) return first;
     const learner: Learner = { id: newId(), name, createdAt: new Date().toISOString() };
     await db.learners.add(learner);
+    await recordChanges('learners', [learner.id]);
     return learner;
   });
 }
 
 export async function addLearner(name: string): Promise<Learner> {
   const learner: Learner = { id: newId(), name, createdAt: new Date().toISOString() };
-  await db.learners.add(learner);
+  await db.transaction('rw', db.learners, db.outbox, db.settings, async () => {
+    await db.learners.add(learner);
+    await recordChanges('learners', [learner.id]);
+  });
   return learner;
 }
 
 export async function renameLearner(id: string, name: string): Promise<void> {
-  await db.learners.update(id, { name });
+  await db.transaction('rw', db.learners, db.outbox, db.settings, async () => {
+    const changed = await db.learners.update(id, { name });
+    if (changed > 0) await recordChanges('learners', [id]);
+  });
 }
 
 // --- settings ---
@@ -164,16 +242,19 @@ export async function addWord(learnerId: string, input: WordInput): Promise<Word
     createdAt: stamp,
     updatedAt: stamp,
   });
-  await db.transaction('rw', db.words, db.reviews, async () => {
+  await db.transaction('rw', db.words, db.reviews, db.outbox, db.settings, async () => {
     await db.words.add(word);
-    await db.reviews.bulkAdd(DIRECTIONS.map((d) => newReviewState(learnerId, word.id, d, now)));
+    const states = DIRECTIONS.map((d) => newReviewState(learnerId, word.id, d, now));
+    await db.reviews.bulkAdd(states);
+    await recordChanges('words', [word.id]);
+    await recordChanges('reviews', states.map((s) => s.id));
   });
   return word;
 }
 
 /** Applies `patch`, recomputes `searchKey` and `root`, and bumps `updatedAt`. Returns undefined when the word is missing. */
 export async function updateWord(id: string, patch: Partial<WordInput>): Promise<Word | undefined> {
-  return db.transaction('rw', db.words, async () => {
+  return db.transaction('rw', db.words, db.outbox, db.settings, async () => {
     const existing = await db.words.get(id);
     if (!existing) return undefined;
     const word = withDerived({
@@ -186,15 +267,20 @@ export async function updateWord(id: string, patch: Partial<WordInput>): Promise
       updatedAt: new Date().toISOString(),
     });
     await db.words.put(word);
+    await recordChanges('words', [id]);
     return word;
   });
 }
 
 /** Deletes a word and all of its review states. */
 export async function deleteWord(id: string): Promise<void> {
-  await db.transaction('rw', db.words, db.reviews, async () => {
-    await db.reviews.where('wordId').equals(id).delete();
+  await db.transaction('rw', db.words, db.reviews, db.outbox, db.settings, async () => {
+    const reviewIds = (await db.reviews.where('wordId').equals(id).primaryKeys()) as string[];
+    const existed = (await db.words.get(id)) !== undefined;
+    await db.reviews.bulkDelete(reviewIds);
     await db.words.delete(id);
+    await recordChanges('reviews', reviewIds);
+    if (existed) await recordChanges('words', [id]);
   });
 }
 
@@ -235,7 +321,10 @@ export async function countDueReviews(learnerId: string, now: Date): Promise<num
 }
 
 export async function saveReview(state: ReviewState): Promise<void> {
-  await db.reviews.put(state);
+  await db.transaction('rw', db.reviews, db.outbox, db.settings, async () => {
+    await db.reviews.put(state);
+    await recordChanges('reviews', [state.id]);
+  });
 }
 
 // --- stories ---
@@ -247,9 +336,16 @@ export async function listStories(learnerId: string): Promise<Story[]> {
 }
 
 export async function saveStory(story: Story): Promise<void> {
-  await db.stories.put(story);
+  await db.transaction('rw', db.stories, db.outbox, db.settings, async () => {
+    await db.stories.put(story);
+    await recordChanges('stories', [story.id]);
+  });
 }
 
 export async function deleteStory(id: string): Promise<void> {
-  await db.stories.delete(id);
+  await db.transaction('rw', db.stories, db.outbox, db.settings, async () => {
+    const existed = (await db.stories.get(id)) !== undefined;
+    await db.stories.delete(id);
+    if (existed) await recordChanges('stories', [id]);
+  });
 }

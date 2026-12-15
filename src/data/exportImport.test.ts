@@ -175,3 +175,35 @@ describe('importLearner', () => {
     expect(await db.learners.count()).toBe(0);
   });
 });
+
+describe('outbox', () => {
+  it('importLearner records the learner and every imported row; the export holds no outbox rows', async () => {
+    await resetDb();
+    const me = await addLearner('Me');
+    await addWord(me.id, { hebrew: SEFER, english: 'book', partOfSpeech: 'noun', tags: [] });
+    await saveStory(story(me.id, 's1'));
+    const file = await exportLearner(me.id);
+    expect(Object.keys(file).sort()).toEqual(['app', 'exportedAt', 'learner', 'reviews', 'stories', 'version', 'words']);
+    await db.outbox.clear();
+    await importLearner(file);
+    const keys = (await db.outbox.toArray()).map((r) => r.key).sort();
+    const expected = [
+      `learners:${me.id}`,
+      ...file.words.map((w) => `words:${w.id}`),
+      ...file.reviews.map((r) => `reviews:${r.id}`),
+      'stories:s1',
+    ].sort();
+    expect(keys).toEqual(expected);
+  });
+
+  it('a rejected file records nothing, and a failing write rolls the outbox back', async () => {
+    await resetDb();
+    const me = await addLearner('Me');
+    const file = await exportLearner(me.id);
+    await db.outbox.clear();
+    await expect(importLearner({ ...file, version: 2 })).rejects.toThrow('Unsupported export version');
+    vi.spyOn(db.words, 'bulkPut').mockRejectedValueOnce(new Error('disk full'));
+    await expect(importLearner(file)).rejects.toThrow('disk full');
+    expect(await db.outbox.count()).toBe(0);
+  });
+});

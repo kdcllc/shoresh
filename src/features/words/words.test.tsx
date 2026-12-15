@@ -145,6 +145,7 @@ describe('WordsPage', () => {
     expect(screen.getByRole('link', { name: 'Add your first word' })).toHaveAttribute('href', '/words/new');
     expect(screen.getByRole('link', { name: 'Import a list' })).toHaveAttribute('href', '/words/import');
     expect(screen.getByRole('link', { name: 'Browse the root list' })).toHaveAttribute('href', '/roots');
+    expect(screen.getByRole('link', { name: 'Open the guide' })).toHaveAttribute('href', '/guide');
     expect(screen.getByRole('link', { name: 'Import words' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Add word' })).toHaveClass('primary');
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();

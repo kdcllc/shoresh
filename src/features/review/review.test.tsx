@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
+import type { ApiClient } from '../../data/apiClient';
 import { addLearner, addWord, countDueReviews, db, ensureDefaultLearner, saveReview } from '../../data/db';
+import type { AccountInfo, SyncChange } from '../../domain/api';
+import { saveLink, saveSignedIn } from '../../state/account';
+import { isBusy, whenIdle } from '../../state/busy';
 import { AppStateProvider, useAppState } from '../../state/AppState';
 import { ReviewPage } from './ReviewPage';
 import type { ReviewDirection, ReviewState, WordInput } from '../../domain/types';
@@ -11,6 +15,11 @@ import type { ReviewDirection, ReviewState, WordInput } from '../../domain/types
 vi.mock('../../data/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../data/db')>();
   return { ...actual, countDueReviews: vi.fn(actual.countDueReviews) };
+});
+
+vi.mock('../../state/busy', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../state/busy')>();
+  return { ...actual, whenIdle: vi.fn(actual.whenIdle) };
 });
 
 // Original test words with full niqqud.
@@ -397,11 +406,13 @@ describe('ReviewPage', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    const original = db.reviews.put.bind(db.reviews);
-    const spy = vi.spyOn(db.reviews, 'put').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
+    // The save now runs in one rw transaction over `reviews`; a transaction held open would also
+    // hold back the new learner's reads, so the save is held just before its transaction starts.
+    const original = db.transaction.bind(db) as (...args: unknown[]) => Promise<unknown>;
+    const spy = vi.spyOn(db, 'transaction').mockImplementationOnce((async (...args: unknown[]) => {
       await gate;
       return original(...args);
-    }) as typeof original);
+    }) as unknown as typeof db.transaction);
     await user.keyboard('3');
     await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
     expect(await screen.findByText('1 of 2')).toBeInTheDocument();
@@ -426,11 +437,13 @@ describe('ReviewPage', () => {
     const gate = new Promise<void>((_, reject) => {
       fail = () => reject(new Error('disk full'));
     });
-    const original = db.reviews.put.bind(db.reviews);
-    const spy = vi.spyOn(db.reviews, 'put').mockImplementationOnce((async (...args: Parameters<typeof original>) => {
+    // The save now runs in one rw transaction over `reviews`; a transaction held open would also
+    // hold back the new learner's reads, so the save is held just before its transaction starts.
+    const original = db.transaction.bind(db) as (...args: unknown[]) => Promise<unknown>;
+    const spy = vi.spyOn(db, 'transaction').mockImplementationOnce((async (...args: unknown[]) => {
       await gate;
       return original(...args);
-    }) as typeof original);
+    }) as unknown as typeof db.transaction);
     await user.click(screen.getByRole('button', { name: 'Good' }));
     await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
     expect(await screen.findByText('1 of 2')).toBeInTheDocument();
@@ -576,5 +589,121 @@ describe('ReviewPage', () => {
       proto.scrollIntoView = before;
       spy.mockRestore();
     }
+  });
+});
+
+
+describe('a sync while the learner is busy', () => {
+  beforeEach(() => {
+    vi.mocked(whenIdle).mockClear();
+  });
+
+  const A: AccountInfo = { accountId: 'acct-a', email: 'a@example.com', sessionEndsAt: '2027-01-01T00:00:00.000Z' };
+  const LATER = '2026-12-10T00:00:00.000Z';
+  const DOG = 'כֶּלֶב';
+
+  function wordRow(id: string, learnerId: string, hebrew: string, english: string): SyncChange {
+    const row = { id, learnerId, hebrew, searchKey: hebrew, english, partOfSpeech: 'noun', tags: [], createdAt: LATER, updatedAt: LATER };
+    return { table: 'words', id, changedAt: LATER, row };
+  }
+
+  /** A signed-in, linked device whose server answers each pull with `server.changes`. */
+  async function signedInDevice() {
+    await saveSignedIn(A);
+    await saveLink({ accountId: A.accountId, email: A.email, since: 0 });
+    await db.outbox.clear();
+    const server = { changes: [] as SyncChange[], seq: 0 };
+    const api = {
+      requestCode: vi.fn(),
+      verifyCode: vi.fn(),
+      me: vi.fn(),
+      signOut: vi.fn(),
+      push: vi.fn(async () => ({ seq: 0, rejected: [] })),
+      pull: vi.fn(async () => ({ changes: server.changes, seq: server.seq })),
+      deleteAccount: vi.fn(),
+      lookUpPealim: vi.fn(),
+    } as unknown as ApiClient;
+    return { api, server };
+  }
+
+  /** Makes the next sync pull `changes`, and waits until the rows are stored. */
+  async function pullNow(server: { changes: SyncChange[]; seq: number }, changes: SyncChange[], stored: () => Promise<unknown>) {
+    server.changes = changes;
+    server.seq += 1;
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(async () => expect(await stored()).toBeTruthy());
+  }
+
+  /** The engine asked for the screen to reload; nothing may have reloaded it while the learner is busy. */
+  async function settled() {
+    await waitFor(() => expect(whenIdle).toHaveBeenCalled());
+    expect(isBusy()).toBe(true);
+    await act(async () => {
+      await db.learners.count();
+      await db.learners.count();
+    });
+  }
+
+  it('keeps the card on screen, stores the pulled word at once and shows it after the review', async () => {
+    const word = await oneWordTwoCards();
+    const { api, server } = await signedInDevice();
+    const user = userEvent.setup();
+    render(<App router="memory" account="required" api={api} initialPath="/review" />);
+    expect(await screen.findByText('1 of 2')).toBeInTheDocument();
+    await waitFor(() => expect(api.pull).toHaveBeenCalled());
+
+    await pullNow(server, [wordRow('w-dog', word.learnerId, DOG, 'dog')], () => db.words.get('w-dog'));
+    // Let the engine finish its run and anything it would schedule.
+    await settled();
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    expect(within(prompt()).getByText(KATAV)).toBeInTheDocument();
+    expect(await db.words.get('w-dog')).toBeDefined();
+
+    // Leaving the review lets the pending reload run: the new word shows.
+    await user.click(screen.getByRole('link', { name: 'Words' }));
+    expect(await screen.findByText('dog')).toBeInTheDocument();
+  });
+
+  it('keeps the session summary on screen after a sync', async () => {
+    const word = await oneWordTwoCards();
+    const { api, server } = await signedInDevice();
+    const user = userEvent.setup();
+    render(<App router="memory" account="required" api={api} initialPath="/review" />);
+    await screen.findByText('1 of 2');
+    for (let i = 0; i < 2; i += 1) {
+      await user.click(screen.getByRole('button', { name: 'Show answer' }));
+      await user.click(screen.getByRole('button', { name: 'Easy' }));
+      // The grade is saved and the next card shown before the next turn looks for "Show answer".
+      if (i === 0) await screen.findByText('2 of 2');
+    }
+    expect(await screen.findByRole('heading', { name: 'Session done' })).toBeInTheDocument();
+
+    await pullNow(server, [wordRow('w-dog', word.learnerId, DOG, 'dog')], () => db.words.get('w-dog'));
+    await settled();
+    expect(screen.getByRole('heading', { name: 'Session done' })).toBeInTheDocument();
+    expect(screen.getByText('You reviewed 2 cards.')).toBeInTheDocument();
+  });
+
+  it('keeps typed text in an open form when the word it edits is removed by a sync', async () => {
+    const me = await ensureDefaultLearner();
+    const word = await addWord(me.id, input(KATAV, 'to write'));
+    const { api, server } = await signedInDevice();
+    const user = userEvent.setup();
+    render(<App router="memory" account="required" api={api} initialPath={`/words/${word.id}`} />);
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const english = screen.getByRole('textbox', { name: 'English' });
+    await user.type(english, ' fast');
+    await waitFor(() => expect(api.pull).toHaveBeenCalled());
+
+    await pullNow(
+      server,
+      [{ table: 'words', id: word.id, changedAt: LATER, row: null }],
+      async () => (await db.words.get(word.id)) === undefined,
+    );
+    await settled();
+    expect(screen.getByRole('textbox', { name: 'English' })).toHaveValue('to write fast');
+    expect(screen.queryByText('Word not found')).not.toBeInTheDocument();
   });
 });

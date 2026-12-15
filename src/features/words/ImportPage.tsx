@@ -1,17 +1,21 @@
-// Import words: the learner pastes text (or picks a file), previews the parsed rows,
-// and imports the chosen new rows in one transaction. Nothing is fetched; the text
-// comes only from what the learner pastes, types or picks.
+// Import words, in two tabs. "Look up words" (PealimLookup.tsx) sends the words the learner
+// types to Pealim through the API. "Paste or file": the learner pastes text (or picks a file),
+// previews the parsed rows, and imports the chosen new rows in one transaction; that tab
+// fetches nothing, and its text comes only from what the learner pastes, types or picks.
 
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type ClipboardEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
 import { Icon } from '../../components/Icon';
+import { TabPanel, Tabs } from '../../components/Tabs';
 import { planImport, saveImport, type PlannedRow } from '../../data/importWords';
 import { MAX_IMPORT_ROWS, parseImport, type ImportFormat } from '../../domain/importParse';
 import { formatRoot } from '../../domain/roots';
 import type { PartOfSpeech } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
+import { useBusy } from '../../state/appUpdate';
 import { htmlTableToTsv } from './clipboard';
+import { PealimLookup, useFocusFollow, usePealimLookup } from './PealimLookup';
 import './import.css';
 
 /** Largest file the screen reads: 1 MB. */
@@ -35,6 +39,13 @@ const POS_LABEL: Readonly<Record<PartOfSpeech, string>> = {
   phrase: 'Phrase',
   other: 'Other',
 };
+
+type ImportTab = 'lookup' | 'paste';
+
+const TABS: ReadonlyArray<{ id: ImportTab; label: string }> = [
+  { id: 'lookup', label: 'Look up words' },
+  { id: 'paste', label: 'Paste or file' },
+];
 
 type SourceChoice = 'Pealim' | 'Duolingo' | 'Other';
 
@@ -72,7 +83,9 @@ function statusText(row: PlannedRow): string {
 }
 
 export function ImportPage() {
-  const { learner, refresh } = useAppState();
+  const { learner, refresh, version } = useAppState();
+  const [tab, setTab] = useState<ImportTab>('lookup');
+  const focusPaste = useRef(false);
   const [text, setText] = useState('');
   const [sourceChoice, setSourceChoice] = useState<SourceChoice>('Pealim');
   const [sourceName, setSourceName] = useState('');
@@ -86,9 +99,14 @@ export function ImportPage() {
   const stepTwoRef = useRef<HTMLHeadingElement>(null);
   const importRef = useRef<HTMLButtonElement>(null);
   const reviewLinkRef = useRef<HTMLAnchorElement>(null);
+  const lookupReviewLinkRef = useRef<HTMLAnchorElement>(null);
 
   const learnerId = learner?.id;
+  // The lookup's typed words and results live here, so they survive a visit to the other tab.
+  const lookup = usePealimLookup({ learnerId, version, refresh });
   const learnerRef = useRef(learnerId);
+  // For Preview and Import only. The lookup tab has its own, so neither uses up the other's start.
+  const { start, arrive } = useFocusFollow();
 
   // What the last import did belongs to the learner who did it; the pasted text stays.
   const [outcomeOf, setOutcomeOf] = useState(learnerId);
@@ -105,24 +123,35 @@ export function ImportPage() {
   // learner or changing the text hides it, so Import never saves rows from older text.
   const shown = preview !== null && preview.learnerId === learnerId && preview.text === text ? preview : null;
   const chosen = shown ? shown.rows.filter((row, i) => row.status === 'new' && included.has(i)) : [];
+  // Pasted text, an open preview and a running save: an update waits until they are done.
+  useBusy('import-text', text.trim() !== '' || shown !== null || busy !== null);
 
   // Focus moves once the element it belongs to exists: step 2 with a fresh preview,
-  // the Start review link after importing.
+  // the Start review link after importing. It stays where it is (and the page does not scroll)
+  // if the learner used another control while the work ran. `arrive` answers once per start, so it
+  // comes last in each condition.
   useLayoutEffect(() => {
-    if (!shown) return;
+    if (!shown || !arrive()) return;
     stepTwoRef.current?.focus({ preventScroll: true });
     stepTwoRef.current?.scrollIntoView?.({ block: 'start' });
-  }, [shown]);
+  }, [shown, arrive]);
 
   // A failed save leaves the learner at the Import button, next to the message; a button
   // that was disabled while working may have lost focus.
   useLayoutEffect(() => {
-    if (error !== null && shown) importRef.current?.focus();
-  }, [error, shown]);
+    if (error !== null && shown && arrive()) importRef.current?.focus();
+  }, [error, shown, arrive]);
 
   useLayoutEffect(() => {
-    if (added !== null) reviewLinkRef.current?.focus();
-  }, [added]);
+    if (added !== null && arrive()) reviewLinkRef.current?.focus();
+  }, [added, arrive]);
+
+  // "Open Paste or file" on the lookup tab lands in the paste box.
+  useLayoutEffect(() => {
+    if (tab !== 'paste' || !focusPaste.current) return;
+    focusPaste.current = false;
+    textRef.current?.focus();
+  }, [tab]);
 
   function changeText(next: string) {
     setText(next);
@@ -248,6 +277,21 @@ export function ImportPage() {
       </Link>
       <h1>Import words</h1>
 
+      <Tabs label="Import words" idBase="import" tabs={TABS} active={tab} onChange={setTab} />
+
+      <TabPanel idBase="import" id="lookup" active={tab === 'lookup'}>
+        <PealimLookup
+          lookup={lookup}
+          openPaste={() => {
+            focusPaste.current = true;
+            setTab('paste');
+          }}
+          learnerReady={learnerId !== undefined}
+          addedLinkRef={lookupReviewLinkRef}
+        />
+      </TabPanel>
+
+      <TabPanel idBase="import" id="paste" active={tab === 'paste'}>
       <div className="import-step">
         <h2>Add your list</h2>
 
@@ -327,7 +371,10 @@ export function ImportPage() {
           <button
             type="button"
             className={shown ? undefined : 'primary'}
-            onClick={() => void onPreview()}
+            onClick={() => {
+              start();
+              void onPreview();
+            }}
             disabled={busy !== null || learnerId === undefined}
           >
             {busy === 'preview' ? 'Reading…' : 'Preview'}
@@ -436,7 +483,10 @@ export function ImportPage() {
               ref={importRef}
               type="button"
               className="primary"
-              onClick={() => void onImport()}
+              onClick={() => {
+                start();
+                void onImport();
+              }}
               disabled={busy !== null || chosen.length === 0}
             >
               {busy === 'import' ? 'Importing…' : `Import ${wordsLabel(chosen.length)}`}
@@ -444,6 +494,8 @@ export function ImportPage() {
           </div>
         </section>
       )}
+      </TabPanel>
+      {lookup.guard}
     </section>
   );
 }

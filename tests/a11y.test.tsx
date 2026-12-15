@@ -68,6 +68,16 @@ const ROUTES: Route[] = [
     pattern: '/words/import',
     path: () => '/words/import',
     ready: async () => {
+      await screen.findByRole('textbox', { name: 'Words to look up' });
+    },
+    hebrew: () => false,
+  },
+  {
+    name: '/words/import (Paste or file tab)',
+    pattern: '/words/import',
+    path: () => '/words/import',
+    ready: async () => {
+      fireEvent.click(await screen.findByRole('tab', { name: 'Paste or file' }));
       await screen.findByRole('textbox', { name: 'Paste words' });
     },
     hebrew: () => false,
@@ -155,6 +165,15 @@ const ROUTES: Route[] = [
       () => screen.findByText('No saved stories yet.'),
     ),
     hebrew: () => false,
+  },
+  {
+    name: '/guide',
+    pattern: '/guide',
+    path: () => '/guide',
+    ready: async () => {
+      await screen.findByRole('heading', { level: 2, name: 'Install the app and use it offline' });
+    },
+    hebrew: () => true,
   },
   {
     name: '/settings',

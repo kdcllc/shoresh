@@ -14,6 +14,7 @@ import { hasHebrew, toSearchKey } from '../../domain/hebrew';
 import { buildAiPrompt, buildStory, parsePastedStory } from '../../domain/stories';
 import type { Story, Word } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
+import { useBusy } from '../../state/appUpdate';
 import { StoryView } from './StoryView';
 import './stories.css';
 
@@ -275,6 +276,9 @@ export function StoriesPage({ seedFn = randomSeed }: StoriesPageProps = {}) {
     selection !== null && selection.learnerId === learnerId ? selection.ids : new Set<string>();
   const selectedWords = words.filter((w) => selectedIds.has(w.id));
   const shownDraft = draft !== null && draft.learnerId === learnerId ? draft : null;
+  // Pasted text and a draft not yet saved: an update waits until they are saved or gone.
+  useBusy('story-paste', pasteText.trim() !== '');
+  useBusy('story-draft', shownDraft !== null && savedDraftId !== shownDraft.id);
 
   function changeTab(id: TabId) {
     setParams(

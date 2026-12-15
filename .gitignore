@@ -12,3 +12,8 @@ _kit/
 _memory/.index/
 _memory/raw/
 _memory/work/
+# Output of scripts/pealim-words.ts: Pealim content, never committed
+pealim-words*.tsv
+# Azure Functions deploy bundle and local settings
+api/deploy/
+api/local.settings.json
