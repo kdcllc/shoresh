@@ -675,6 +675,8 @@ describe('a sync while the learner is busy', () => {
     for (let i = 0; i < 2; i += 1) {
       await user.click(screen.getByRole('button', { name: 'Show answer' }));
       await user.click(screen.getByRole('button', { name: 'Easy' }));
+      // The grade is saved and the next card shown before the next turn looks for "Show answer".
+      if (i === 0) await screen.findByText('2 of 2');
     }
     expect(await screen.findByRole('heading', { name: 'Session done' })).toBeInTheDocument();
 
