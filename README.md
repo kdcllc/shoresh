@@ -13,10 +13,12 @@ words you know into short reading stories.
   notes. Search ignores niqqud and final-letter forms. When cards are due, the **Words**
   screen shows how many, with a **Start review** button.
 - **Import words**: add many words at once by pasting a Pealim table or search results, a
-  CSV or tab-separated file, or `hebrew - english` lines, with a preview first; the app
-  fetches nothing from Pealim or Duolingo. A separate script can
-  [look up English words on Pealim](docs/IMPORT.md#starting-from-english-words) and write a
-  file to import.
+  CSV or tab-separated file, or `hebrew - english` lines, with a preview first. When you are
+  signed in, the **Look up words** tab fetches matches from Pealim through the Shoresh API for
+  the English or Hebrew words you type, and keeps only the entries you pick. The app fetches
+  nothing from Duolingo. A separate script can
+  [look up English or Hebrew words on Pealim](docs/IMPORT.md#starting-from-english-or-hebrew-words) and
+  write a file to import.
 - **Review**: flashcards with spaced repetition (again / hard / good / easy), Hebrew to
   English and English to Hebrew. You see how far you are in the session, each grade button
   shows when the card will come back, and a summary ends the session.
@@ -29,29 +31,62 @@ words you know into short reading stories.
 - **Theme**: in **Settings** choose a light or dark theme, or follow your device.
 - **Two learners**: separate profiles on one device, each with their own words, reviews and
   stories.
+- **Account and sync**: sign in with an emailed code to keep your words in step across
+  devices (see below).
 
-## Your data stays on your device
+## Your data and your account
 
-Everything is stored in your browser. There is no server and no account. Use
-**Settings → Export my words** to save a learner's words, reviews and stories as a JSON file,
-and **Import** to load it on another device or browser. Settings such as the theme are not in
-the file.
+Your words live in your browser first, so the app keeps working without a connection. You sign
+in with your email address: the app emails you a 6-digit code, and there is no password. The
+session lasts 30 days. One account holds all the learners on a device. While you are signed in,
+your words, reviews, stories and learners sync to it and stay in step on every device you
+sign in on. **Sign out** in Settings keeps the words on that device. **Delete my account**
+removes your account and the copy kept on the server; the words on the device stay.
+
+You can also use **Settings → Export my words** to save a learner's words, reviews and stories
+as a JSON file, and **Import** to load it on another device or browser. Settings such as the
+theme are not in the file.
+
+The first screen, before you sign in, explains what Shoresh does and what it keeps. Once you
+are in, **Settings → Open the guide** shows five short steps. **Settings → About** shows the
+version and a **Check for updates** button; a new release also takes over by itself.
 
 ## Run it locally
 
-Needs Node 22 (see `.nvmrc`).
+Needs Node 22 (see `.nvmrc`) and Azure Functions Core Tools 4 (`func`). The app asks you to
+sign in, so the API has to run too.
 
 ```bash
 npm ci          # install the exact dependency versions
-npm run dev     # start the dev server
-npm run check   # lint, type-check, test and build
+```
+
+Then use three terminals:
+
+1. Local Azure storage. The folder is outside the repository:
+   `npx azurite --silent --location ~/.shoresh-azurite`
+2. The API: `npm run api:local`. It builds the API, copies
+   `api/local.settings.example.json` to `api/deploy/local.settings.json` only when that file is
+   missing (later builds keep it), and starts `func` on port 7071. If port 7071 is taken, stop
+   the older `func` host first.
+3. The app: `npm run dev`, then open <http://localhost:5173>. Vite sends `/api` to port 7071.
+   Until the API is running, a browser that has not signed in yet shows only the sign-in page.
+
+Sign in with any email address. No mail is sent: the 6-digit code is printed in terminal 2 as
+`Shoresh sign-in code: NNNNNN`. Use Chrome, Edge or Firefox, because WebKit drops the secure
+cookie on `http://localhost`. To try two devices, use two browser profiles, or a normal and a
+private window.
+
+Pealim lookups call pealim.com for real. Tests never do.
+
+```bash
+npm run check   # lint, type-check, test, build the app and build the API
 ```
 
 `npm run build` writes the production PWA (manifest and service worker included) to `dist/`.
 
 ## Install it as an app
 
-Open <https://shoresh.moedim.dev> once and it works offline.
+Open <https://shoresh.moedim.dev> and sign in once, and it works offline.
 
 - **iPhone / iPad (Safari)**: tap Share, then **Add to Home Screen**.
 - **Android (Chrome)**: tap the menu, then **Install app** (or **Add to Home screen**).
@@ -59,12 +94,13 @@ Open <https://shoresh.moedim.dev> once and it works offline.
 ## Documentation
 
 - [docs/DEPLOY.md](docs/DEPLOY.md): how <https://shoresh.moedim.dev> is hosted on Azure
-  Static Web Apps (Free plan), set up and deployed by Bicep and GitHub Actions, with costs,
-  rollback and removal.
+  Static Web Apps (Free plan) with its API, account storage and sign-in email, set up and
+  deployed by Bicep and GitHub Actions, with costs, rollback and removal.
 - [docs/HEBREW.md](docs/HEBREW.md): how Hebrew is stored, searched and displayed.
-- [docs/DATA_MODEL.md](docs/DATA_MODEL.md): the on-device database and the export file.
-- [docs/IMPORT.md](docs/IMPORT.md): importing words from pasted text or a file, including
-  from Pealim and Duolingo.
+- [docs/DATA_MODEL.md](docs/DATA_MODEL.md): the on-device database, sync and account settings,
+  and the export file.
+- [docs/IMPORT.md](docs/IMPORT.md): importing words with the Pealim lookup tab or from pasted
+  text or a file, including from Pealim and Duolingo.
 
 ## How it is developed
 
@@ -75,6 +111,7 @@ plans tasks and hands them to implementer and evaluator agents. See
 ## Credits
 
 - Root search links point to [Pealim](https://www.pealim.com/). Pealim is linked, not
-  copied: no Pealim content is included in this app. Seed words, root families and story
-  frames are original.
+  copied: no Pealim content is included in this app. The lookup fetches from Pealim only when
+  a signed-in learner asks, and keeps only the entries they pick. Seed words, root families
+  and story frames are original.
 - Hebrew text uses the Noto Sans Hebrew font (via Fontsource), bundled with the app.

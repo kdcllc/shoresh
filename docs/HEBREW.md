@@ -67,3 +67,6 @@ forms either one was typed with.
 - A signed-in learner may look up a word they type. The app's API makes that one request
   to Pealim, stores nothing from it on the server, and only the entries the learner picks
   are saved, to their own list.
+  A saved entry's Hebrew is kept exactly as Pealim gave it, niqqud included. Entries with
+  the same letters and different niqqud are kept as separate words; a word without niqqud still matches
+  (`src/data/importWords.ts`, `distinguishNiqqud`).

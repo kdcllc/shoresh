@@ -6,7 +6,10 @@ sent to the server when the learner signs in.
 
 The only setting kept outside the database is the theme choice, in `localStorage` under the
 key `shoresh-theme`: `light` or `dark`. With no key, the app follows the device. It is per
-device, not per learner, and is not in the export file.
+device, not per learner, and is not in the export file. One more value lives outside the
+database for a moment: when the app updates itself, a flag in `sessionStorage` under
+`shoresh.updated` carries the "updated" message across the reload and is read once
+(`src/state/appUpdate.ts`).
 
 ## Database
 
@@ -73,6 +76,29 @@ from the table when pushing, and a deletion is an outbox row whose data row no l
   outbox. A server row replaces the local one unless the outbox holds a newer change.
 - `src/data/syncStore.ts` holds the sync side: `readOutbox`, `clearPushed`, `applyRemote`,
   `removeOrphans`, `queueEverything`, `hasPending`, `onOutboxChange`, `wipeLearningData`.
+
+## Settings keys
+
+Sync and sign-in keep their state in `settings` rows (`{ key, value }`). They are per device
+and are never recorded in the outbox or written to the export file.
+
+| Key | Holds | Source |
+|-----|-------|--------|
+| `account` | The signed-in account: `accountId`, `email`, `sessionEndsAt`. Removed on sign-out | `src/state/account.ts` |
+| `linkedAccountId`, `linkedEmail` | The account this device's rows are in step with. They stay after sign-out | `src/state/account.ts` |
+| `pullPosition` | The `seq` of the last page applied from the linked account (0 when none) | `src/state/account.ts` |
+| `syncClock` | The newest `changedAt` this device pushed or applied (see Outbox) | `src/data/db.ts`, `src/data/syncStore.ts` |
+| `droppedLearners` | Empty local learners dropped during a sync, with the time, kept for 7 days so one that a screen still uses can be put back | `src/state/syncEngine.ts` |
+| `reviewsToFetch` | Set when a sync creates blank reviews; cleared when the extra pull of real reviews has finished | `src/state/syncEngine.ts` |
+| `firstSyncOwner` | The account (`accountId`, `email`) whose first sync has begun and not finished | `src/state/AccountState.tsx` |
+| `pendingDeletion` | The account (`accountId`) whose deletion has not finished | `src/state/AccountState.tsx` |
+
+## Server side
+
+The server keeps each account's synced rows in the `items` table, one partition per account
+(the partition is the account id). A row is stored as `<table>:<id>`, with its `changedAt`,
+whether it is deleted, and its sequence number. A separate row, `!seq`, holds the last
+sequence number and the count of live rows (`api/src/lib/items.ts`).
 
 ## Row times
 
