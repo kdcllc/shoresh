@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, ty
 import { usePageTitle } from '../../components/usePageTitle';
 import { ApiError } from '../../data/apiClient';
 import { CODE_LENGTH, type ApiErrorCode } from '../../domain/api';
+import { useBusy } from '../../state/appUpdate';
 import { saveCopies, useAccount, type Failure, type SignInResult } from '../../state/AccountState';
 import { WelcomeDetails, WelcomeIntro } from '../welcome/Welcome';
 import './account.css';
@@ -124,14 +125,20 @@ export function CodeForm({
   resend,
   onOtherEmail,
   autoSend = false,
+  holdUpdates = false,
 }: {
   email: string;
   verify(code: string): Promise<SignInResult>;
   resend(): Promise<void>;
   onOtherEmail?: () => void;
   autoSend?: boolean;
+  /** True on the sign-in screen: an update reload waits while the step is open. */
+  holdUpdates?: boolean;
 }) {
   const id = useId();
+  // The sign-in screen's code step is open: an update waits until it ends. (The notice that
+  // SyncNotice shows decides where to sit by whether a screen is busy, so it does not count itself.)
+  useBusy('sign-in-code', holdUpdates);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -365,6 +372,7 @@ function SignInSteps({ lock, deleted, arrived }: { lock: { email: string; accoun
           verify={(code) => verifyCode(email, code)}
           resend={() => requestCode(email)}
           autoSend={lock !== null}
+          holdUpdates
           {...(lock === null
             ? {
                 onOtherEmail: () => {

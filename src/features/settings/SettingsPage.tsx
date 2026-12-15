@@ -7,8 +7,10 @@ import { exportLearner, importLearner } from '../../data/exportImport';
 import type { Learner } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../../state/theme';
+import { useBusy } from '../../state/appUpdate';
 import { download, fileSafe, localDate } from '../../state/AccountState';
 import { AccountSection } from '../account/AccountSection';
+import { AboutSection } from './AboutSection';
 import './settings.css';
 
 const NOT_SHORESH = 'Not a Shoresh export file';
@@ -100,6 +102,7 @@ function LearnerRow({
   const [name, setName] = useState(learner.name);
   const [error, setError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  useBusy('rename', editing && name !== learner.name);
   const renameRef = useRef<HTMLButtonElement>(null);
   // What to focus after the next render: the name box (opening) or the Rename button (closing).
   const focusNext = useRef<'input' | 'rename' | null>(null);
@@ -215,6 +218,7 @@ export function SettingsPage() {
   const newNameRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const adding = useRef(false);
+  useBusy('new-learner', newName !== '');
 
   // A control loses focus when it is disabled: the one that started the work gets it back.
   const refocus = useRef<HTMLElement | null>(null);
@@ -432,6 +436,8 @@ export function SettingsPage() {
       </section>
 
       <AccountSection />
+
+      <AboutSection />
     </section>
   );
 }

@@ -1,9 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { App } from '../../App';
 import { addLearner, addWord, db, ensureDefaultLearner, listWords } from '../../data/db';
 import type { Word } from '../../domain/types';
+import { whenIdle } from '../../state/busy';
 import { htmlTableToTsv } from './clipboard';
 
 // Lets a test hold planImport / saveImport open to see the working labels.
@@ -20,6 +21,22 @@ vi.mock('../../data/importWords', async (importOriginal) => {
     saveImport: async (...args: Parameters<typeof actual.saveImport>) => {
       await gate.save;
       return actual.saveImport(...args);
+    },
+  };
+});
+
+vi.mock('../../data/apiClient', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../data/apiClient')>();
+  return {
+    ...actual,
+    api: {
+      ...actual.api,
+      lookUpPealim: (word: string) =>
+        Promise.resolve({
+          word,
+          matches: [{ hebrew: 'כֶּלֶב', transliteration: 'kelev', root: '', partOfSpeech: 'Noun – masculine', meaning: word }],
+          others: [],
+        }),
     },
   };
 });
@@ -771,5 +788,106 @@ describe('htmlTableToTsv', () => {
     // Precondition: the cell really holds newlines and tabs.
     expect(html).toContain('\n\t');
     expect(htmlTableToTsv(html)).toBe(`Word\tMeaning\n${SEFER} sefer\ta book (to read)`);
+  });
+});
+
+async function settleBusy() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+describe('an update waits for the import screen', () => {
+  it('holds back whenIdle while pasted text, an open preview and a running save last, and releases it after', async () => {
+    const user = await renderApp();
+    const early = vi.fn();
+    whenIdle(early);
+    await settleBusy();
+    expect(early).toHaveBeenCalledTimes(1); // nothing typed: no hold
+
+    await pasteText(user, `${KELEV} - dog`);
+    const typed = vi.fn();
+    whenIdle(typed);
+    await settleBusy();
+    expect(typed).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    const importButton = await screen.findByRole('button', { name: 'Import 1 word' });
+    await settleBusy();
+    expect(typed).not.toHaveBeenCalled(); // an open preview
+
+    let releaseSave: () => void = () => undefined;
+    gate.save = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    await user.click(importButton);
+    await settleBusy();
+    expect(typed).not.toHaveBeenCalled(); // a running save
+    await act(async () => {
+      releaseSave();
+      await Promise.resolve();
+    });
+    await screen.findByText(/^Added 1 word\./);
+    await waitFor(() => expect(typed).toHaveBeenCalledTimes(1));
+  });
+
+  it('releases it when the pasted text is cleared', async () => {
+    const user = await renderApp();
+    await pasteText(user, `${KELEV} - dog`);
+    const idle = vi.fn();
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).not.toHaveBeenCalled();
+    await user.clear(textarea());
+    await settleBusy();
+    expect(idle).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds it back while words are typed in the lookup box and while they are added, and releases it after', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('tab', { name: 'Look up words' }));
+    const box = screen.getByRole('textbox', { name: 'Words to look up' });
+    const idle = vi.fn();
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).toHaveBeenCalledTimes(1);
+
+    await user.type(box, 'dog');
+    const typed = vi.fn();
+    whenIdle(typed);
+    await settleBusy();
+    expect(typed).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Look up' }));
+    const add = await screen.findByRole('button', { name: 'Add 1 word' });
+    let releaseSave: () => void = () => undefined;
+    gate.save = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    await user.click(add);
+    expect(screen.getByRole('button', { name: 'Adding…' })).toBeDisabled();
+    fireEvent.change(box, { target: { value: '' } });
+    await settleBusy();
+    expect(typed).not.toHaveBeenCalled(); // the save is still running
+    await act(async () => {
+      releaseSave();
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(typed).toHaveBeenCalledTimes(1));
+  });
+
+  it('releases it when the lookup box is cleared', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('tab', { name: 'Look up words' }));
+    const box = screen.getByRole('textbox', { name: 'Words to look up' });
+    await user.type(box, 'dog');
+    const idle = vi.fn();
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).not.toHaveBeenCalled();
+    await user.clear(box);
+    await settleBusy();
+    expect(idle).toHaveBeenCalledTimes(1);
   });
 });

@@ -9,6 +9,7 @@ import { ApiError, type ApiClient } from '../../data/apiClient';
 import { addLearner, addWord, db } from '../../data/db';
 import type { AccountInfo, ApiErrorCode, SyncChange } from '../../domain/api';
 import { loadAccount, loadLink, saveLink, saveSignedIn } from '../../state/account';
+import { whenIdle } from '../../state/busy';
 import { messageForCode } from './SignInPage';
 
 const SEFER = 'סֵפֶר'; // book
@@ -1108,5 +1109,52 @@ describe('the guide after a first sign-in', () => {
     await settle();
     expect(await screen.findByRole('heading', { level: 1, name: 'Words' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1, name: 'Guide' })).not.toBeInTheDocument();
+  });
+});
+
+describe('an update waits for the sign-in code step', () => {
+  async function settleBusy() {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  it('holds back whenIdle while the code step is open, and releases it when it is left', async () => {
+    const fake = makeApi();
+    const user = userEvent.setup();
+    renderApp(fake);
+    await screen.findByRole('heading', { name: 'Sign in to Shoresh' });
+    const early = vi.fn();
+    whenIdle(early);
+    await settleBusy();
+    expect(early).toHaveBeenCalledTimes(1); // the email step holds nothing
+
+    await typeEmail(user, 'a@example.com');
+    await screen.findByRole('textbox', { name: 'Code' });
+    const idle = vi.fn();
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Use another email' }));
+    await screen.findByRole('textbox', { name: 'Email' });
+    await settleBusy();
+    expect(idle).toHaveBeenCalledTimes(1);
+  });
+
+  it('releases it after a successful sign-in', async () => {
+    const fake = makeApi();
+    const user = userEvent.setup();
+    renderApp(fake);
+    await typeEmail(user, 'a@example.com');
+    await screen.findByRole('textbox', { name: 'Code' });
+    const idle = vi.fn();
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).not.toHaveBeenCalled();
+    await enterCode(user);
+    await appShown();
+    await waitFor(() => expect(idle).toHaveBeenCalledTimes(1));
   });
 });

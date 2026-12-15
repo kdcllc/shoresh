@@ -7,6 +7,7 @@ import { buildStory } from '../../domain/stories';
 import type { Story, Word, WordInput } from '../../domain/types';
 import { ToastProvider } from '../../components/Toast';
 import { AppStateProvider, useAppState } from '../../state/AppState';
+import { whenIdle } from '../../state/busy';
 import { StoriesPage } from './StoriesPage';
 import { StoryView } from './StoryView';
 
@@ -761,5 +762,50 @@ describe('StoriesPage: learner switch', () => {
     await user.click(screen.getByRole('button', { name: 'Switch now' }));
     expect(await screen.findByText('You have no words yet.')).toBeInTheDocument();
     expect(screen.queryByText('Prompt copied')).not.toBeInTheDocument();
+  });
+});
+
+async function settleBusy() {
+  await act(async () => {
+    await Promise.resolve();
+    await Promise.resolve();
+  });
+}
+
+describe('an update waits for the stories screen', () => {
+  it('holds back whenIdle while story text is pasted, and releases it once it is saved', async () => {
+    await learnerId();
+    const user = await renderStories(() => 7, '/?tab=ai');
+    const early = vi.fn();
+    whenIdle(early);
+    await settleBusy();
+    expect(early).toHaveBeenCalledTimes(1);
+
+    const box = screen.getByRole('textbox', { name: 'Paste a story' });
+    await user.click(box);
+    await user.paste(`${SEFER} טוֹב.\nThe book is good.`);
+    const idle = vi.fn();
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Save pasted story' }));
+    await screen.findByText('Pasted story saved.');
+    await waitFor(() => expect(idle).toHaveBeenCalledTimes(1));
+  });
+
+  it('holds back whenIdle while a built story is not saved, and releases it once it is saved', async () => {
+    const id = await learnerId();
+    await addWordsInOrder(id, [BOOK, WRITE]);
+    const user = await renderStories();
+    await user.click(screen.getByRole('button', { name: 'Build a story' }));
+    const idle = vi.fn();
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Save story' }));
+    await screen.findByRole('button', { name: 'Saved' });
+    await waitFor(() => expect(idle).toHaveBeenCalledTimes(1));
   });
 });

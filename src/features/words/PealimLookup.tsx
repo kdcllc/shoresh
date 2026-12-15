@@ -25,6 +25,7 @@ import { api, ApiError } from '../../data/apiClient';
 import { planImport, saveImport } from '../../data/importWords';
 import type { PealimEntry, PealimResult } from '../../domain/api';
 import { parseImport } from '../../domain/importParse';
+import { useBusy } from '../../state/appUpdate';
 import { isHebrewQuery, normalizeQuery, toTsv } from '../../domain/pealim';
 import { formatRoot, parseRoot } from '../../domain/roots';
 
@@ -435,6 +436,8 @@ export function usePealimLookup(options: {
     }
   }
   const { guard } = useUnsavedGuard(chosen.length > 0);
+  // Words typed in the box and a running save: an update waits until they are looked up, added or cleared.
+  useBusy('lookup-query', query.trim() !== '' || saving);
 
   const patch = useCallback((key: string, change: Partial<LookupItem>) => {
     setItems((prev) => prev.map((item) => (item.key === key ? { ...item, ...change } : item)));

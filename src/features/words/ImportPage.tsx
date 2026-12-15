@@ -13,6 +13,7 @@ import { MAX_IMPORT_ROWS, parseImport, type ImportFormat } from '../../domain/im
 import { formatRoot } from '../../domain/roots';
 import type { PartOfSpeech } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
+import { useBusy } from '../../state/appUpdate';
 import { htmlTableToTsv } from './clipboard';
 import { PealimLookup, useFocusFollow, usePealimLookup } from './PealimLookup';
 import './import.css';
@@ -122,6 +123,8 @@ export function ImportPage() {
   // learner or changing the text hides it, so Import never saves rows from older text.
   const shown = preview !== null && preview.learnerId === learnerId && preview.text === text ? preview : null;
   const chosen = shown ? shown.rows.filter((row, i) => row.status === 'new' && included.has(i)) : [];
+  // Pasted text, an open preview and a running save: an update waits until they are done.
+  useBusy('import-text', text.trim() !== '' || shown !== null || busy !== null);
 
   // Focus moves once the element it belongs to exists: step 2 with a fresh preview,
   // the Start review link after importing. It stays where it is (and the page does not scroll)
