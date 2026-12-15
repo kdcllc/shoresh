@@ -15,9 +15,20 @@ The **Paste or file** tab fetches nothing. It reads only the text you paste or t
 the box, or the file you pick. Shoresh never connects to Duolingo and cannot read your
 Duolingo account.
 
-The **Look up words** tab is the one place Shoresh reaches Pealim. When you are signed in
-and press **Look up**, the words you typed are sent, one at a time, to the Shoresh API,
-which asks Pealim for each one. Only the word you typed is sent, along with your sign-in, and only the entries you pick
+Shoresh reaches Pealim in two places. In both, it does so only when you are signed in and
+ask for it.
+
+- **Look up words** (the tab of that name): when you press **Look up**, the words you typed are
+  sent, one at a time, to the Shoresh API, which asks Pealim for each one.
+- **Build words** (open it from **Roots**): a word is sent only after you tap **Check on
+  Pealim** or **Check all**. The words go one at a time, through the same API. For a verb Shoresh
+  sends its infinitive (for pu'al and huf'al, the "he" past). For a noun it sends the singular.
+  Both are written without niqqud. A second spelling is sent only when the first finds nothing.
+  The limits below are the same, and each search counts toward the 300 a day. A word found on
+  Pealim that you add from there gets the source **Pealim**, and the same rule for duplicates as
+  the **Look up words** tab. A built-in word is added without asking Pealim and gets no source.
+
+Only the words described above are sent, along with your sign-in, and only the entries you pick
 are saved, to your own list. Imported words are part of your data: they sync to your account
 like the rest.
 
@@ -259,6 +270,8 @@ paste tab matches as described above.
   tab-separated text.
 - `src/features/words/PealimLookup.tsx`: the **Look up words** tab (pacing, retries,
   ticking, saving).
+- `src/features/build/useWordCheck.ts` and `src/domain/morphology/pealimMatch.ts`: the checks
+  of built words on **Build words** (the searches sent, the second spelling, the match).
 - `src/domain/pealim.ts`: reads a Pealim search page and ranks the matches (shared by the
   API and the script).
 - `api/src/functions/pealim.ts`: the signed-in `GET /api/pealim?q=` lookup and its limits.

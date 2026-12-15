@@ -88,6 +88,12 @@ export function RootsPage() {
         )}
       </form>
 
+      <p>
+        <Link to="/build" className="button">
+          Build words from a root
+        </Link>
+      </p>
+
       <h2>Your roots</h2>
       {!ready ? (
         <p role="status">Loading…</p>

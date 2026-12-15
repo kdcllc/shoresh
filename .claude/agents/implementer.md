@@ -21,7 +21,7 @@ guessing.
   skills before touching code. Match the existing patterns you find there.
 - **Use the file-read tool.** Where your harness has a file-read tool, read files with it rather than `cat`/`head`/`sed` through the shell (running a criterion's or test's command is still fine); at least one harness loads path-scoped rules only on file-read tool reads.
 - **Rules before placement.** Before creating or moving a file, read every path-scoped rule file in "Files to Read" whose globs match it; if no listed rule covers an area where you create files, say so in your report.
-- **Reuse shared infrastructure.** Shoresh has `src/domain/hebrew.ts` (niqqud stripping, final letters, normalization), `src/data/db.ts` (the single Dexie instance and repository functions), `src/components/HebrewText.tsx` (the only way to render Hebrew: `lang="he" dir="rtl"` with bidi isolation).
+- **Reuse shared infrastructure.** Shoresh has `src/domain/hebrew.ts` (niqqud stripping, final letters, normalization), `src/data/db.ts` (the single Dexie instance and repository functions), `src/components/HebrewText.tsx` (the only way to render Hebrew: `lang="he" dir="rtl"` with bidi isolation). Also: `src/domain/api.ts` (types and limits shared by client and API), `src/data/apiClient.ts` (the browser's API client), `src/state/syncEngine.ts` (sync), `api/src/lib/http.ts` (responses, cookies and request guards) and `api/src/lib/ports.ts` (the API's injected dependencies).
 - **Verify as you go.** Climb rungs 1–2 of the `test-ladder` skill: new tests
   first, then impacted tests (`npx vitest run <path>`-style runs). Never run
   rung 3 (the full suites) — that runs once at cycle

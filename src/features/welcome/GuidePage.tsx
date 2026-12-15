@@ -25,7 +25,9 @@ export function GuidePage() {
       <div className="page-head">
         <h1>Guide</h1>
       </div>
-      <p>Five short steps. You can open this page again from Settings at any time.</p>
+      <p>
+        Five short steps. You can open this page again from Settings at any time. For how roots and verbs work, see <Link to="/help">Help</Link>.
+      </p>
       <ol className="guide-steps">
         {GUIDE_STEPS.map((step) => (
           <li key={step.id} className="guide-step">

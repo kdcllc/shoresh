@@ -34,7 +34,7 @@ re-run.
 
 Apply the criteria in `.claude/skills/qa-criteria/SKILL.md`.
 
-Web UI (PWA) in Chromium: screenshots of each screen at phone width with Hebrew words with and without niqqud; console must be clean.
+Web UI (PWA) in Chromium: screenshots of each screen at phone width with Hebrew words with and without niqqud; console must be clean. HTTP API (`npm run api:local` with Azurite): response status and body for each changed endpoint, including the signed-out and bad-input cases; for sync changes, the same account in two browser profiles.
 
 ## Auto-fail triggers
 
@@ -42,6 +42,7 @@ Web UI (PWA) in Chromium: screenshots of each screen at phone width with Hebrew 
 - Niqqud boxes or detached marks.
 - Data lost after reload.
 - Console errors.
+- A synced change lost, duplicated or shown to the wrong account.
 
 ## Verdict format
 

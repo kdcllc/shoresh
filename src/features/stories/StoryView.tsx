@@ -2,7 +2,7 @@
 // and its English translation under it. "Hide English" hides the translations so the
 // learner can read the Hebrew alone.
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { HebrewText } from '../../components/HebrewText';
 import { hasHebrew } from '../../domain/hebrew';
 import type { Story } from '../../domain/types';
@@ -18,10 +18,14 @@ export interface StoryViewProps {
 export function StoryView({ story, headingLevel = 'h2', compact = false }: StoryViewProps) {
   const [hideEnglish, setHideEnglish] = useState(false);
   const Heading = headingLevel;
+  const nameId = useId();
   const titleClass = compact ? 'story-title visually-hidden' : 'story-title';
 
   return (
-    <article className={compact ? 'story-view story-view-compact' : 'story-view'} aria-label={`Story: ${story.title}`}>
+    <article className={compact ? 'story-view story-view-compact' : 'story-view'} aria-labelledby={nameId}>
+      <span id={nameId} hidden>
+        Story: {story.title}
+      </span>
       {hasHebrew(story.title) ? (
         <HebrewText as={headingLevel} text={story.title} className={titleClass} />
       ) : (

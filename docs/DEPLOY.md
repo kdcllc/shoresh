@@ -27,7 +27,7 @@ a one-time setup by the repository owner.
 | `api/` | The API: sign-in, account, sync, Pealim lookup and `GET /api/health`. The build writes the deployable copy to `api/deploy`. |
 | `infra/setup.sh` | Checks the email domain, runs `setup.bicep`, then stores the four IDs as GitHub repository variables. Safe to run again. |
 | `scripts/smoke-check.ts` | After a deploy, checks that the live site serves this build: `index.html` and `sw.js` match `dist/` exactly, an app route opens, the manifest has the right type, the Content Security Policy header is present and `GET /api/health` answers `ok: true` for this build. Usage: `node scripts/smoke-check.ts <base-url> <dist-dir> [--attempts N] [--delay-ms N]`. Exit 0 healthy, 1 check failed, 2 usage error. |
-| `public/staticwebapp.config.json` | Hosting rules: SPA fallback to `/index.html`, no-cache for the service worker, `index.html` and the manifest, long-lived caching for `/assets/*`, security headers and a Content Security Policy. The build copies it into `dist/`. |
+| `public/staticwebapp.config.json` | Hosting rules: SPA fallback to `/index.html`, no-cache for the service worker, `index.html` and the manifest, long-lived caching for `/assets/*`, security headers and a Content Security Policy, which also allows the hosts Microsoft Clarity needs, `https://*.clarity.ms` and `https://c.bing.com`. The build copies it into `dist/`. |
 | `.github/workflows/ci.yml` | Lint, type-check, test and build the app and the API on every pull request. `deploy.yml` also calls it, and then it uploads `dist` and the built API (`api/deploy`) as artifacts. |
 | `.github/workflows/infra-preview.yml` | On pull requests that touch `infra/`, compiles the Bicep files and writes a what-if preview to the run summary. |
 | `.github/workflows/deploy.yml` | On every push to `main` (or a manual run): checks, applies `infra/main.bicep`, uploads `dist/` and the API, and verifies the live site. |
@@ -113,6 +113,33 @@ After setup, the first merge to `main` publishes the app.
 - Check that the limit on codes per network address sees each visitor's own address. The API
   reads it from the last address in the `x-forwarded-for` header.
 - Look up a word in the app and check that Pealim answers from Azure.
+
+## Microsoft Clarity
+
+The app records how it is used with [Microsoft Clarity](https://clarity.microsoft.com/). The
+project id is `CLARITY_PROJECT_ID` in `src/state/clarity.ts`. Clarity starts only in a production
+build whose host is not `localhost`, `127.0.0.1` or `[::1]`, so tests and runs on those hosts
+never send anything. A production build opened under any other address does record.
+
+- `index.html` sets `data-clarity-mask="true"`, so all text on the page is masked. Microsoft
+  says this attribute overrides the masking settings in the Clarity dashboard
+  ([Mask content](https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-masking)).
+  Do not unmask anything under **Settings → Masking → Mask by element** in the dashboard. The
+  dashboard's masking mode (**Settings → Masking → Masking mode**; Strict masks all page content)
+  is not what keeps the text hidden here.
+- Visitors are not asked, and the app sends no consent signal. Microsoft says that since
+  October 31, 2025 a valid consent signal is required for full functionality of Clarity features
+  for visits from the EEA, the UK and Switzerland, and that Clarity sets cookies there only after
+  it receives one
+  ([Consent Mode](https://learn.microsoft.com/en-us/clarity/setup-and-installation/consent-mode)).
+  The app's notice says Clarity can set cookies.
+- The tests never reach Microsoft's real servers. On the first day after the deploy, open the
+  Clarity dashboard and check that recordings arrive and that no text is readable in them.
+
+To remove it, delete the `startClarity` call in `src/main.tsx`, `src/state/clarity.ts`, the
+`@microsoft/clarity` package, the two hosts from the policy in `public/staticwebapp.config.json`,
+`data-clarity-mask` in `index.html`, the usage notice (`src/features/welcome/UsageRecording.tsx`
+and where it is shown) and their tests.
 
 ## How GitHub signs in to Azure
 

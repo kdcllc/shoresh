@@ -141,7 +141,7 @@ describe('staticwebapp.config.json', () => {
   it('keeps the existing routes and headers', () => {
     expect(config.routes.map((r) => r.route)).toEqual(['/sw.js', '/index.html', '/manifest.webmanifest', '/assets/*']);
     expect(config.globalHeaders['Content-Security-Policy']).toBe(
-      "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'",
+      "default-src 'self'; img-src 'self' data: blob: https://*.clarity.ms https://c.bing.com; style-src 'self' 'unsafe-inline'; script-src 'self' https://*.clarity.ms; font-src 'self'; connect-src 'self' https://*.clarity.ms https://c.bing.com; manifest-src 'self'; worker-src 'self'",
     );
   });
 });

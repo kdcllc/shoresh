@@ -39,6 +39,14 @@ interface Route {
   hebrew: (mode: Mode) => boolean;
 }
 
+/** Opens the notice of guessed details and waits for its controls, so the labelled choices are checked too. */
+async function openGuessNotice() {
+  const summary = await screen.findByRole('button', { name: /^Shoresh guessed \d+ details? for/ });
+  if (summary.getAttribute('aria-expanded') !== 'true') fireEvent.click(summary);
+  await waitFor(() => expect(summary.getAttribute('aria-expanded')).toBe('true'));
+  expect(within(screen.getByRole('region', { name: 'Guessed details' })).getAllByRole('combobox').length).toBeGreaterThan(0);
+}
+
 const either = (seeded: () => Promise<unknown>, empty: () => Promise<unknown>) => async (mode: Mode) => {
   await (mode === 'seeded' ? seeded() : empty());
 };
@@ -136,6 +144,37 @@ const ROUTES: Route[] = [
     hebrew: () => true,
   },
   {
+    name: '/build (built-in words)',
+    pattern: '/build',
+    path: () => '/build?root=כתב',
+    ready: async () => {
+      await screen.findByRole('tab', { name: 'Verbs' });
+      await screen.findAllByText('Built-in word');
+    },
+    hebrew: () => true,
+  },
+  {
+    name: '/build (Verbs tab)',
+    pattern: '/build',
+    path: () => '/build?root=שבר&binyan=piel',
+    ready: async () => {
+      await screen.findByRole('tab', { name: 'Verbs' });
+      await openGuessNotice();
+    },
+    hebrew: () => true,
+  },
+  {
+    name: '/build (Nouns tab)',
+    pattern: '/build',
+    path: () => '/build?root=שבר',
+    ready: async () => {
+      fireEvent.click(await screen.findByRole('tab', { name: 'Nouns' }));
+      await screen.findByRole('tabpanel', { name: 'Nouns' });
+      await openGuessNotice();
+    },
+    hebrew: () => true,
+  },
+  {
     name: '/stories (Build)',
     pattern: '/stories',
     path: () => '/stories',
@@ -172,6 +211,15 @@ const ROUTES: Route[] = [
     path: () => '/guide',
     ready: async () => {
       await screen.findByRole('heading', { level: 2, name: 'Install the app and use it offline' });
+    },
+    hebrew: () => true,
+  },
+  {
+    name: '/help',
+    pattern: '/help',
+    path: () => '/help',
+    ready: async () => {
+      await screen.findByRole('heading', { level: 2, name: 'What the labels mean' });
     },
     hebrew: () => true,
   },

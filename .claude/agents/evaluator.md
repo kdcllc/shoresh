@@ -99,6 +99,7 @@ On **task evaluation**, re-run at least one recorded regression proof per task w
 - Content copied from Pealim or another copyrighted dictionary into seed data.
 - Tests that touch the network or a real browser database.
 - Weak tests that would pass with the feature deleted.
+- A sign-in code, session token, email address or connection string written to a log or an error response (the local-only console mailer's printed code is allowed).
 - Any change to a kit-owned file (`_kit/kit-guard.sh check` exits 4) — NEEDS FIXES:
   restore tracked files from git, delete a modified `_kit/` file and re-run
   `emit.sh --upgrade`; never `--force`.

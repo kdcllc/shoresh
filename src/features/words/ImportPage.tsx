@@ -442,9 +442,12 @@ export function ImportPage() {
                       <td data-label="Include" role="cell">
                         {row.status === 'new' && (
                           <label className="import-include">
+                            <span id={`import-include-${i}`} hidden>
+                              Include {row.english}
+                            </span>
                             <input
                               type="checkbox"
-                              aria-label={`Include ${row.english}`}
+                              aria-labelledby={`import-include-${i}`}
                               checked={included.has(i)}
                               onChange={(e) => toggle(i, e.target.checked)}
                             />

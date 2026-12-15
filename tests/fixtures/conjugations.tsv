@@ -1,0 +1,717 @@
+root	binyan	facts	slot	Hebrew	English label	proofread
+כתב	paal		infinitive	לִכְתּוֹב	to do it (infinitive)	
+כתב	paal		presentMs	כּוֹתֵב	he does (present, masc. sing.)	
+כתב	paal		presentFs	כּוֹתֶבֶת	she does (present, fem. sing.)	
+כתב	paal		presentMp	כּוֹתְבִים	they (m.) do (present, masc. pl.)	
+כתב	paal		presentFp	כּוֹתְבוֹת	they (f.) do (present, fem. pl.)	
+כתב	paal		past1s	כָּתַבְתִּי	I did	
+כתב	paal		past2ms	כָּתַבְתָּ	you (m.) did	
+כתב	paal		past2fs	כָּתַבְתְּ	you (f.) did	
+כתב	paal		past3ms	כָּתַב	he did	
+כתב	paal		past3fs	כָּתְבָה	she did	
+כתב	paal		past1p	כָּתַבְנוּ	we did	
+כתב	paal		past2mp	כְּתַבְתֶּם	you (m. pl.) did	
+כתב	paal		past2fp	כְּתַבְתֶּן	you (f. pl.) did	
+כתב	paal		past3p	כָּתְבוּ	they did	
+כתב	paal		future1s	אֶכְתּוֹב	I will	
+כתב	paal		future2ms	תִּכְתּוֹב	you (m.) will	
+כתב	paal		future3fs	תִּכְתּוֹב	she will	
+כתב	paal		future2fs	תִּכְתְּבִי	you (f.) will	
+כתב	paal		future3ms	יִכְתּוֹב	he will	
+כתב	paal		future1p	נִכְתּוֹב	we will	
+כתב	paal		future2mp	תִּכְתְּבוּ	you (m. pl.) will	
+כתב	paal		future3mp	יִכְתְּבוּ	they will	
+כתב	paal		imperativeMs	כְּתוֹב	you (m.), do it! (command)	
+כתב	paal		imperativeFs	כִּתְבִי	you (f.), do it! (command)	
+כתב	paal		imperativeP	כִּתְבוּ	you (pl.), do it! (command)	
+כנס	nifal		infinitive	לְהִכָּנֵס	to do it (infinitive)	
+כנס	nifal		presentMs	נִכְנָס	he does (present, masc. sing.)	
+כנס	nifal		presentFs	נִכְנֶסֶת	she does (present, fem. sing.)	
+כנס	nifal		presentMp	נִכְנָסִים	they (m.) do (present, masc. pl.)	
+כנס	nifal		presentFp	נִכְנָסוֹת	they (f.) do (present, fem. pl.)	
+כנס	nifal		past1s	נִכְנַסְתִּי	I did	
+כנס	nifal		past2ms	נִכְנַסְתָּ	you (m.) did	
+כנס	nifal		past2fs	נִכְנַסְתְּ	you (f.) did	
+כנס	nifal		past3ms	נִכְנַס	he did	
+כנס	nifal		past3fs	נִכְנְסָה	she did	
+כנס	nifal		past1p	נִכְנַסְנוּ	we did	
+כנס	nifal		past2mp	נִכְנַסְתֶּם	you (m. pl.) did	
+כנס	nifal		past2fp	נִכְנַסְתֶּן	you (f. pl.) did	
+כנס	nifal		past3p	נִכְנְסוּ	they did	
+כנס	nifal		future1s	אֶכָּנֵס	I will	
+כנס	nifal		future2ms	תִּכָּנֵס	you (m.) will	
+כנס	nifal		future3fs	תִּכָּנֵס	she will	
+כנס	nifal		future2fs	תִּכָּנְסִי	you (f.) will	
+כנס	nifal		future3ms	יִכָּנֵס	he will	
+כנס	nifal		future1p	נִכָּנֵס	we will	
+כנס	nifal		future2mp	תִּכָּנְסוּ	you (m. pl.) will	
+כנס	nifal		future3mp	יִכָּנְסוּ	they will	
+כנס	nifal		imperativeMs	הִכָּנֵס	you (m.), do it! (command)	
+כנס	nifal		imperativeFs	הִכָּנְסִי	you (f.), do it! (command)	
+כנס	nifal		imperativeP	הִכָּנְסוּ	you (pl.), do it! (command)	
+דבר	piel		infinitive	לְדַבֵּר	to do it (infinitive)	
+דבר	piel		presentMs	מְדַבֵּר	he does (present, masc. sing.)	
+דבר	piel		presentFs	מְדַבֶּרֶת	she does (present, fem. sing.)	
+דבר	piel		presentMp	מְדַבְּרִים	they (m.) do (present, masc. pl.)	
+דבר	piel		presentFp	מְדַבְּרוֹת	they (f.) do (present, fem. pl.)	
+דבר	piel		past1s	דִּבַּרְתִּי	I did	
+דבר	piel		past2ms	דִּבַּרְתָּ	you (m.) did	
+דבר	piel		past2fs	דִּבַּרְתְּ	you (f.) did	
+דבר	piel		past3ms	דִּבֵּר	he did	
+דבר	piel		past3fs	דִּבְּרָה	she did	
+דבר	piel		past1p	דִּבַּרְנוּ	we did	
+דבר	piel		past2mp	דִּבַּרְתֶּם	you (m. pl.) did	
+דבר	piel		past2fp	דִּבַּרְתֶּן	you (f. pl.) did	
+דבר	piel		past3p	דִּבְּרוּ	they did	
+דבר	piel		future1s	אֲדַבֵּר	I will	
+דבר	piel		future2ms	תְּדַבֵּר	you (m.) will	
+דבר	piel		future3fs	תְּדַבֵּר	she will	
+דבר	piel		future2fs	תְּדַבְּרִי	you (f.) will	
+דבר	piel		future3ms	יְדַבֵּר	he will	
+דבר	piel		future1p	נְדַבֵּר	we will	
+דבר	piel		future2mp	תְּדַבְּרוּ	you (m. pl.) will	
+דבר	piel		future3mp	יְדַבְּרוּ	they will	
+דבר	piel		imperativeMs	דַּבֵּר	you (m.), do it! (command)	
+דבר	piel		imperativeFs	דַּבְּרִי	you (f.), do it! (command)	
+דבר	piel		imperativeP	דַּבְּרוּ	you (pl.), do it! (command)	
+ספר	pual		presentMs	מְסוּפָּר	he does (present, masc. sing.)	
+ספר	pual		presentFs	מְסוּפֶּרֶת	she does (present, fem. sing.)	
+ספר	pual		presentMp	מְסוּפָּרִים	they (m.) do (present, masc. pl.)	
+ספר	pual		presentFp	מְסוּפָּרוֹת	they (f.) do (present, fem. pl.)	
+ספר	pual		past1s	סוּפַּרְתִּי	I did	
+ספר	pual		past2ms	סוּפַּרְתָּ	you (m.) did	
+ספר	pual		past2fs	סוּפַּרְתְּ	you (f.) did	
+ספר	pual		past3ms	סוּפַּר	he did	
+ספר	pual		past3fs	סוּפְּרָה	she did	
+ספר	pual		past1p	סוּפַּרְנוּ	we did	
+ספר	pual		past2mp	סוּפַּרְתֶּם	you (m. pl.) did	
+ספר	pual		past2fp	סוּפַּרְתֶּן	you (f. pl.) did	
+ספר	pual		past3p	סוּפְּרוּ	they did	
+ספר	pual		future1s	אֲסוּפַּר	I will	
+ספר	pual		future2ms	תְּסוּפַּר	you (m.) will	
+ספר	pual		future3fs	תְּסוּפַּר	she will	
+ספר	pual		future2fs	תְּסוּפְּרִי	you (f.) will	
+ספר	pual		future3ms	יְסוּפַּר	he will	
+ספר	pual		future1p	נְסוּפַּר	we will	
+ספר	pual		future2mp	תְּסוּפְּרוּ	you (m. pl.) will	
+ספר	pual		future3mp	יְסוּפְּרוּ	they will	
+רגש	hifil		infinitive	לְהַרְגִּישׁ	to do it (infinitive)	
+רגש	hifil		presentMs	מַרְגִּישׁ	he does (present, masc. sing.)	
+רגש	hifil		presentFs	מַרְגִּישָׁה	she does (present, fem. sing.)	
+רגש	hifil		presentMp	מַרְגִּישִׁים	they (m.) do (present, masc. pl.)	
+רגש	hifil		presentFp	מַרְגִּישׁוֹת	they (f.) do (present, fem. pl.)	
+רגש	hifil		past1s	הִרְגַּשְׁתִּי	I did	
+רגש	hifil		past2ms	הִרְגַּשְׁתָּ	you (m.) did	
+רגש	hifil		past2fs	הִרְגַּשְׁתְּ	you (f.) did	
+רגש	hifil		past3ms	הִרְגִּישׁ	he did	
+רגש	hifil		past3fs	הִרְגִּישָׁה	she did	
+רגש	hifil		past1p	הִרְגַּשְׁנוּ	we did	
+רגש	hifil		past2mp	הִרְגַּשְׁתֶּם	you (m. pl.) did	
+רגש	hifil		past2fp	הִרְגַּשְׁתֶּן	you (f. pl.) did	
+רגש	hifil		past3p	הִרְגִּישׁוּ	they did	
+רגש	hifil		future1s	אַרְגִּישׁ	I will	
+רגש	hifil		future2ms	תַּרְגִּישׁ	you (m.) will	
+רגש	hifil		future3fs	תַּרְגִּישׁ	she will	
+רגש	hifil		future2fs	תַּרְגִּישִׁי	you (f.) will	
+רגש	hifil		future3ms	יַרְגִּישׁ	he will	
+רגש	hifil		future1p	נַרְגִּישׁ	we will	
+רגש	hifil		future2mp	תַּרְגִּישׁוּ	you (m. pl.) will	
+רגש	hifil		future3mp	יַרְגִּישׁוּ	they will	
+רגש	hifil		imperativeMs	הַרְגֵּשׁ	you (m.), do it! (command)	
+רגש	hifil		imperativeFs	הַרְגִּישִׁי	you (f.), do it! (command)	
+רגש	hifil		imperativeP	הַרְגִּישׁוּ	you (pl.), do it! (command)	
+רגש	hufal		presentMs	מוּרְגָּשׁ	he does (present, masc. sing.)	
+רגש	hufal		presentFs	מוּרְגֶּשֶׁת	she does (present, fem. sing.)	
+רגש	hufal		presentMp	מוּרְגָּשִׁים	they (m.) do (present, masc. pl.)	
+רגש	hufal		presentFp	מוּרְגָּשׁוֹת	they (f.) do (present, fem. pl.)	
+רגש	hufal		past1s	הוּרְגַּשְׁתִּי	I did	
+רגש	hufal		past2ms	הוּרְגַּשְׁתָּ	you (m.) did	
+רגש	hufal		past2fs	הוּרְגַּשְׁתְּ	you (f.) did	
+רגש	hufal		past3ms	הוּרְגַּשׁ	he did	
+רגש	hufal		past3fs	הוּרְגְּשָׁה	she did	
+רגש	hufal		past1p	הוּרְגַּשְׁנוּ	we did	
+רגש	hufal		past2mp	הוּרְגַּשְׁתֶּם	you (m. pl.) did	
+רגש	hufal		past2fp	הוּרְגַּשְׁתֶּן	you (f. pl.) did	
+רגש	hufal		past3p	הוּרְגְּשׁוּ	they did	
+רגש	hufal		future1s	אוּרְגַּשׁ	I will	
+רגש	hufal		future2ms	תּוּרְגַּשׁ	you (m.) will	
+רגש	hufal		future3fs	תּוּרְגַּשׁ	she will	
+רגש	hufal		future2fs	תּוּרְגְּשִׁי	you (f.) will	
+רגש	hufal		future3ms	יוּרְגַּשׁ	he will	
+רגש	hufal		future1p	נוּרְגַּשׁ	we will	
+רגש	hufal		future2mp	תּוּרְגְּשׁוּ	you (m. pl.) will	
+רגש	hufal		future3mp	יוּרְגְּשׁוּ	they will	
+לבש	hitpael		infinitive	לְהִתְלַבֵּשׁ	to do it (infinitive)	
+לבש	hitpael		presentMs	מִתְלַבֵּשׁ	he does (present, masc. sing.)	
+לבש	hitpael		presentFs	מִתְלַבֶּשֶׁת	she does (present, fem. sing.)	
+לבש	hitpael		presentMp	מִתְלַבְּשִׁים	they (m.) do (present, masc. pl.)	
+לבש	hitpael		presentFp	מִתְלַבְּשׁוֹת	they (f.) do (present, fem. pl.)	
+לבש	hitpael		past1s	הִתְלַבַּשְׁתִּי	I did	
+לבש	hitpael		past2ms	הִתְלַבַּשְׁתָּ	you (m.) did	
+לבש	hitpael		past2fs	הִתְלַבַּשְׁתְּ	you (f.) did	
+לבש	hitpael		past3ms	הִתְלַבֵּשׁ	he did	
+לבש	hitpael		past3fs	הִתְלַבְּשָׁה	she did	
+לבש	hitpael		past1p	הִתְלַבַּשְׁנוּ	we did	
+לבש	hitpael		past2mp	הִתְלַבַּשְׁתֶּם	you (m. pl.) did	
+לבש	hitpael		past2fp	הִתְלַבַּשְׁתֶּן	you (f. pl.) did	
+לבש	hitpael		past3p	הִתְלַבְּשׁוּ	they did	
+לבש	hitpael		future1s	אֶתְלַבֵּשׁ	I will	
+לבש	hitpael		future2ms	תִּתְלַבֵּשׁ	you (m.) will	
+לבש	hitpael		future3fs	תִּתְלַבֵּשׁ	she will	
+לבש	hitpael		future2fs	תִּתְלַבְּשִׁי	you (f.) will	
+לבש	hitpael		future3ms	יִתְלַבֵּשׁ	he will	
+לבש	hitpael		future1p	נִתְלַבֵּשׁ	we will	
+לבש	hitpael		future2mp	תִּתְלַבְּשׁוּ	you (m. pl.) will	
+לבש	hitpael		future3mp	יִתְלַבְּשׁוּ	they will	
+לבש	hitpael		imperativeMs	הִתְלַבֵּשׁ	you (m.), do it! (command)	
+לבש	hitpael		imperativeFs	הִתְלַבְּשִׁי	you (f.), do it! (command)	
+לבש	hitpael		imperativeP	הִתְלַבְּשׁוּ	you (pl.), do it! (command)	
+עבד	paal		infinitive	לַעֲבוֹד	to do it (infinitive)	
+עבד	paal		presentMs	עוֹבֵד	he does (present, masc. sing.)	
+עבד	paal		presentFs	עוֹבֶדֶת	she does (present, fem. sing.)	
+עבד	paal		presentMp	עוֹבְדִים	they (m.) do (present, masc. pl.)	
+עבד	paal		presentFp	עוֹבְדוֹת	they (f.) do (present, fem. pl.)	
+עבד	paal		past1s	עָבַדְתִּי	I did	
+עבד	paal		past2ms	עָבַדְתָּ	you (m.) did	
+עבד	paal		past2fs	עָבַדְתְּ	you (f.) did	
+עבד	paal		past3ms	עָבַד	he did	
+עבד	paal		past3fs	עָבְדָה	she did	
+עבד	paal		past1p	עָבַדְנוּ	we did	
+עבד	paal		past2mp	עֲבַדְתֶּם	you (m. pl.) did	
+עבד	paal		past2fp	עֲבַדְתֶּן	you (f. pl.) did	
+עבד	paal		past3p	עָבְדוּ	they did	
+עבד	paal		future1s	אֶעֱבוֹד	I will	
+עבד	paal		future2ms	תַּעֲבוֹד	you (m.) will	
+עבד	paal		future2fs	תַּעַבְדִי	you (f.) will	
+עבד	paal		future3ms	יַעֲבוֹד	he will	
+עבד	paal		future3fs	תַּעֲבוֹד	she will	
+עבד	paal		future1p	נַעֲבוֹד	we will	
+עבד	paal		future2mp	תַּעַבְדוּ	you (m. pl.) will	
+עבד	paal		future3mp	יַעַבְדוּ	they will	
+עבד	paal		imperativeMs	עֲבוֹד	you (m.), do it! (command)	
+עבד	paal		imperativeFs	עִבְדִי	you (f.), do it! (command)	
+עבד	paal		imperativeP	עִבְדוּ	you (pl.), do it! (command)	
+אכל	paal		infinitive	לֶאֱכוֹל	to do it (infinitive)	
+אכל	paal		presentMs	אוֹכֵל	he does (present, masc. sing.)	
+אכל	paal		presentFs	אוֹכֶלֶת	she does (present, fem. sing.)	
+אכל	paal		presentMp	אוֹכְלִים	they (m.) do (present, masc. pl.)	
+אכל	paal		presentFp	אוֹכְלוֹת	they (f.) do (present, fem. pl.)	
+אכל	paal		past1s	אָכַלְתִּי	I did	
+אכל	paal		past2ms	אָכַלְתָּ	you (m.) did	
+אכל	paal		past2fs	אָכַלְתְּ	you (f.) did	
+אכל	paal		past3ms	אָכַל	he did	
+אכל	paal		past3fs	אָכְלָה	she did	
+אכל	paal		past1p	אָכַלְנוּ	we did	
+אכל	paal		past2mp	אֲכַלְתֶּם	you (m. pl.) did	
+אכל	paal		past2fp	אֲכַלְתֶּן	you (f. pl.) did	
+אכל	paal		past3p	אָכְלוּ	they did	
+אכל	paal		future1s	אוֹכַל	I will	
+אכל	paal		future2ms	תֹּאכַל	you (m.) will	
+אכל	paal		future2fs	תֹּאכְלִי	you (f.) will	
+אכל	paal		future3ms	יֹאכַל	he will	
+אכל	paal		future3fs	תֹּאכַל	she will	
+אכל	paal		future1p	נֹאכַל	we will	
+אכל	paal		future2mp	תֹּאכְלוּ	you (m. pl.) will	
+אכל	paal		future3mp	יֹאכְלוּ	they will	
+אכל	paal		imperativeMs	אֱכוֹל	you (m.), do it! (command)	
+אכל	paal		imperativeFs	אִכְלִי	you (f.), do it! (command)	
+אכל	paal		imperativeP	אִכְלוּ	you (pl.), do it! (command)	
+שאל	paal		infinitive	לִשְׁאוֹל	to do it (infinitive)	
+שאל	paal		presentMs	שׁוֹאֵל	he does (present, masc. sing.)	
+שאל	paal		presentFs	שׁוֹאֶלֶת	she does (present, fem. sing.)	
+שאל	paal		presentMp	שׁוֹאֲלִים	they (m.) do (present, masc. pl.)	
+שאל	paal		presentFp	שׁוֹאֲלוֹת	they (f.) do (present, fem. pl.)	
+שאל	paal		past1s	שָׁאַלְתִּי	I did	
+שאל	paal		past2ms	שָׁאַלְתָּ	you (m.) did	
+שאל	paal		past2fs	שָׁאַלְתְּ	you (f.) did	
+שאל	paal		past3ms	שָׁאַל	he did	
+שאל	paal		past3fs	שָׁאֲלָה	she did	
+שאל	paal		past1p	שָׁאַלְנוּ	we did	
+שאל	paal		past2mp	שְׁאַלְתֶּם	you (m. pl.) did	
+שאל	paal		past2fp	שְׁאַלְתֶּן	you (f. pl.) did	
+שאל	paal		past3p	שָׁאֲלוּ	they did	
+שאל	paal		future1s	אֶשְׁאַל	I will	
+שאל	paal		future2ms	תִּשְׁאַל	you (m.) will	
+שאל	paal		future2fs	תִּשְׁאֲלִי	you (f.) will	
+שאל	paal		future3ms	יִשְׁאַל	he will	
+שאל	paal		future3fs	תִּשְׁאַל	she will	
+שאל	paal		future1p	נִשְׁאַל	we will	
+שאל	paal		future2mp	תִּשְׁאֲלוּ	you (m. pl.) will	
+שאל	paal		future3mp	יִשְׁאֲלוּ	they will	
+שאל	paal		imperativeMs	שְׁאַל	you (m.), do it! (command)	
+שאל	paal		imperativeFs	שַׁאֲלִי	you (f.), do it! (command)	
+שאל	paal		imperativeP	שַׁאֲלוּ	you (pl.), do it! (command)	
+שמע	paal		infinitive	לִשְׁמוֹעַ	to do it (infinitive)	
+שמע	paal		presentMs	שׁוֹמֵעַ	he does (present, masc. sing.)	
+שמע	paal		presentFs	שׁוֹמַעַת	she does (present, fem. sing.)	
+שמע	paal		presentMp	שׁוֹמְעִים	they (m.) do (present, masc. pl.)	
+שמע	paal		presentFp	שׁוֹמְעוֹת	they (f.) do (present, fem. pl.)	
+שמע	paal		past1s	שָׁמַעְתִּי	I did	
+שמע	paal		past2ms	שָׁמַעְתָּ	you (m.) did	
+שמע	paal		past2fs	שָׁמַעְתְּ	you (f.) did	
+שמע	paal		past3ms	שָׁמַע	he did	
+שמע	paal		past3fs	שָׁמְעָה	she did	
+שמע	paal		past1p	שָׁמַעְנוּ	we did	
+שמע	paal		past2mp	שְׁמַעְתֶּם	you (m. pl.) did	
+שמע	paal		past2fp	שְׁמַעְתֶּן	you (f. pl.) did	
+שמע	paal		past3p	שָׁמְעוּ	they did	
+שמע	paal		future1s	אֶשְׁמַע	I will	
+שמע	paal		future2ms	תִּשְׁמַע	you (m.) will	
+שמע	paal		future2fs	תִּשְׁמְעִי	you (f.) will	
+שמע	paal		future3ms	יִשְׁמַע	he will	
+שמע	paal		future3fs	תִּשְׁמַע	she will	
+שמע	paal		future1p	נִשְׁמַע	we will	
+שמע	paal		future2mp	תִּשְׁמְעוּ	you (m. pl.) will	
+שמע	paal		future3mp	יִשְׁמְעוּ	they will	
+שמע	paal		imperativeMs	שְׁמַע	you (m.), do it! (command)	
+שמע	paal		imperativeFs	שִׁמְעִי	you (f.), do it! (command)	
+שמע	paal		imperativeP	שִׁמְעוּ	you (pl.), do it! (command)	
+שמח	paal	sin	infinitive	לִשְׂמוֹחַ	to do it (infinitive)	
+שמח	paal	sin	presentMs	שָׂמֵחַ	he does (present, masc. sing.)	
+שמח	paal	sin	presentFs	שְׂמֵחָה	she does (present, fem. sing.)	
+שמח	paal	sin	presentMp	שְׂמֵחִים	they (m.) do (present, masc. pl.)	
+שמח	paal	sin	presentFp	שְׂמֵחוֹת	they (f.) do (present, fem. pl.)	
+שמח	paal	sin	past1s	שָׂמַחְתִּי	I did	
+שמח	paal	sin	past2ms	שָׂמַחְתָּ	you (m.) did	
+שמח	paal	sin	past2fs	שָׂמַחְתְּ	you (f.) did	
+שמח	paal	sin	past3ms	שָׂמַח	he did	
+שמח	paal	sin	past2mp	שְׂמַחְתֶּם	you (m. pl.) did	
+שמח	paal	sin	future1s	אֶשְׂמַח	I will	
+שמח	paal	sin	future1p	נִשְׂמַח	we will	
+בנה	paal		infinitive	לִבְנוֹת	to do it (infinitive)	
+בנה	paal		presentMs	בּוֹנֶה	he does (present, masc. sing.)	
+בנה	paal		presentFs	בּוֹנָה	she does (present, fem. sing.)	
+בנה	paal		presentMp	בּוֹנִים	they (m.) do (present, masc. pl.)	
+בנה	paal		presentFp	בּוֹנוֹת	they (f.) do (present, fem. pl.)	
+בנה	paal		past1s	בָּנִיתִי	I did	
+בנה	paal		past2ms	בָּנִיתָ	you (m.) did	
+בנה	paal		past2fs	בָּנִית	you (f.) did	
+בנה	paal		past3ms	בָּנָה	he did	
+בנה	paal		past3fs	בָּנְתָה	she did	
+בנה	paal		past1p	בָּנִינוּ	we did	
+בנה	paal		past2mp	בְּנִיתֶם	you (m. pl.) did	
+בנה	paal		past2fp	בְּנִיתֶן	you (f. pl.) did	
+בנה	paal		past3p	בָּנוּ	they did	
+בנה	paal		future1s	אֶבְנֶה	I will	
+בנה	paal		future2ms	תִּבְנֶה	you (m.) will	
+בנה	paal		future2fs	תִּבְנִי	you (f.) will	
+בנה	paal		future3ms	יִבְנֶה	he will	
+בנה	paal		future3fs	תִּבְנֶה	she will	
+בנה	paal		future1p	נִבְנֶה	we will	
+בנה	paal		future2mp	תִּבְנוּ	you (m. pl.) will	
+בנה	paal		future3mp	יִבְנוּ	they will	
+בנה	paal		imperativeMs	בְּנֵה	you (m.), do it! (command)	
+בנה	paal		imperativeFs	בְּנִי	you (f.), do it! (command)	
+בנה	paal		imperativeP	בְּנוּ	you (pl.), do it! (command)	
+נסע	paal		infinitive	לִנְסוֹעַ	to do it (infinitive)	
+נסע	paal		presentMs	נוֹסֵעַ	he does (present, masc. sing.)	
+נסע	paal		presentFs	נוֹסַעַת	she does (present, fem. sing.)	
+נסע	paal		presentMp	נוֹסְעִים	they (m.) do (present, masc. pl.)	
+נסע	paal		presentFp	נוֹסְעוֹת	they (f.) do (present, fem. pl.)	
+נסע	paal		past1s	נָסַעְתִּי	I did	
+נסע	paal		past2ms	נָסַעְתָּ	you (m.) did	
+נסע	paal		past2fs	נָסַעְתְּ	you (f.) did	
+נסע	paal		past3ms	נָסַע	he did	
+נסע	paal		past3fs	נָסְעָה	she did	
+נסע	paal		past1p	נָסַעְנוּ	we did	
+נסע	paal		past2mp	נְסַעְתֶּם	you (m. pl.) did	
+נסע	paal		past2fp	נְסַעְתֶּן	you (f. pl.) did	
+נסע	paal		past3p	נָסְעוּ	they did	
+נסע	paal		future1s	אֶסַּע	I will	
+נסע	paal		future2ms	תִּסַּע	you (m.) will	
+נסע	paal		future2fs	תִּסְּעִי	you (f.) will	
+נסע	paal		future3ms	יִסַּע	he will	
+נסע	paal		future3fs	תִּסַּע	she will	
+נסע	paal		future1p	נִסַּע	we will	
+נסע	paal		future2mp	תִּסְּעוּ	you (m. pl.) will	
+נסע	paal		future3mp	יִסְּעוּ	they will	
+נסע	paal		imperativeMs	סַע	you (m.), do it! (command)	
+נסע	paal		imperativeFs	סְעִי	you (f.), do it! (command)	
+נסע	paal		imperativeP	סְעוּ	you (pl.), do it! (command)	
+ישב	paal		infinitive	לָשֶׁבֶת	to do it (infinitive)	
+ישב	paal		presentMs	יוֹשֵׁב	he does (present, masc. sing.)	
+ישב	paal		presentFs	יוֹשֶׁבֶת	she does (present, fem. sing.)	
+ישב	paal		presentMp	יוֹשְׁבִים	they (m.) do (present, masc. pl.)	
+ישב	paal		presentFp	יוֹשְׁבוֹת	they (f.) do (present, fem. pl.)	
+ישב	paal		past1s	יָשַׁבְתִּי	I did	
+ישב	paal		past2ms	יָשַׁבְתָּ	you (m.) did	
+ישב	paal		past2fs	יָשַׁבְתְּ	you (f.) did	
+ישב	paal		past3ms	יָשַׁב	he did	
+ישב	paal		past3fs	יָשְׁבָה	she did	
+ישב	paal		past1p	יָשַׁבְנוּ	we did	
+ישב	paal		past2mp	יְשַׁבְתֶּם	you (m. pl.) did	
+ישב	paal		past2fp	יְשַׁבְתֶּן	you (f. pl.) did	
+ישב	paal		past3p	יָשְׁבוּ	they did	
+ישב	paal		future1s	אֵשֵׁב	I will	
+ישב	paal		future2ms	תֵּשֵׁב	you (m.) will	
+ישב	paal		future2fs	תֵּשְׁבִי	you (f.) will	
+ישב	paal		future3ms	יֵשֵׁב	he will	
+ישב	paal		future3fs	תֵּשֵׁב	she will	
+ישב	paal		future1p	נֵשֵׁב	we will	
+ישב	paal		future2mp	תֵּשְׁבוּ	you (m. pl.) will	
+ישב	paal		future3mp	יֵשְׁבוּ	they will	
+ישב	paal		imperativeMs	שֵׁב	you (m.), do it! (command)	
+ישב	paal		imperativeFs	שְׁבִי	you (f.), do it! (command)	
+ישב	paal		imperativeP	שְׁבוּ	you (pl.), do it! (command)	
+גור	paal		infinitive	לָגוּר	to do it (infinitive)	
+גור	paal		presentMs	גָּר	he does (present, masc. sing.)	
+גור	paal		presentFs	גָּרָה	she does (present, fem. sing.)	
+גור	paal		presentMp	גָּרִים	they (m.) do (present, masc. pl.)	
+גור	paal		presentFp	גָּרוֹת	they (f.) do (present, fem. pl.)	
+גור	paal		past1s	גַּרְתִּי	I did	
+גור	paal		past2ms	גַּרְתָּ	you (m.) did	
+גור	paal		past2fs	גַּרְתְּ	you (f.) did	
+גור	paal		past3ms	גָּר	he did	
+גור	paal		past3fs	גָּרָה	she did	
+גור	paal		past1p	גַּרְנוּ	we did	
+גור	paal		past2mp	גַּרְתֶּם	you (m. pl.) did	
+גור	paal		past2fp	גַּרְתֶּן	you (f. pl.) did	
+גור	paal		past3p	גָּרוּ	they did	
+גור	paal		future1s	אָגוּר	I will	
+גור	paal		future2ms	תָּגוּר	you (m.) will	
+גור	paal		future2fs	תָּגוּרִי	you (f.) will	
+גור	paal		future3ms	יָגוּר	he will	
+גור	paal		future3fs	תָּגוּר	she will	
+גור	paal		future1p	נָגוּר	we will	
+גור	paal		future2mp	תָּגוּרוּ	you (m. pl.) will	
+גור	paal		future3mp	יָגוּרוּ	they will	
+גור	paal		imperativeMs	גּוּר	you (m.), do it! (command)	
+גור	paal		imperativeFs	גּוּרִי	you (f.), do it! (command)	
+גור	paal		imperativeP	גּוּרוּ	you (pl.), do it! (command)	
+יפה	piel		infinitive	לְיַפּוֹת	to do it (infinitive)	
+יפה	piel		presentMs	מְיַפֶּה	he does (present, masc. sing.)	
+יפה	piel		presentFs	מְיַפָּה	she does (present, fem. sing.)	
+יפה	piel		presentMp	מְיַפִּים	they (m.) do (present, masc. pl.)	
+יפה	piel		presentFp	מְיַפּוֹת	they (f.) do (present, fem. pl.)	
+יפה	piel		past1s	יִפִּיתִי	I did	
+יפה	piel		past2ms	יִפִּיתָ	you (m.) did	
+יפה	piel		past2fs	יִפִּית	you (f.) did	
+יפה	piel		past3ms	יִפָּה	he did	
+יפה	piel		past2mp	יִפִּיתֶם	you (m. pl.) did	
+גור	hitpael		infinitive	לְהִתְגּוֹרֵר	to do it (infinitive)	
+גור	hitpael		presentMs	מִתְגּוֹרֵר	he does (present, masc. sing.)	
+גור	hitpael		presentFs	מִתְגּוֹרֶרֶת	she does (present, fem. sing.)	
+גור	hitpael		presentMp	מִתְגּוֹרְרִים	they (m.) do (present, masc. pl.)	
+גור	hitpael		presentFp	מִתְגּוֹרְרוֹת	they (f.) do (present, fem. pl.)	
+גור	hitpael		past1s	הִתְגּוֹרַרְתִּי	I did	
+גור	hitpael		past3ms	הִתְגּוֹרֵר	he did	
+גור	hitpael		future3ms	יִתְגּוֹרֵר	he will	
+לקח	paal	irregular=lakach	infinitive	לָקַחַת	to do it (infinitive)	
+לקח	paal	irregular=lakach	presentMs	לוֹקֵחַ	he does (present, masc. sing.)	
+לקח	paal	irregular=lakach	presentFs	לוֹקַחַת	she does (present, fem. sing.)	
+לקח	paal	irregular=lakach	past1s	לָקַחְתִּי	I did	
+לקח	paal	irregular=lakach	past3ms	לָקַח	he did	
+לקח	paal	irregular=lakach	past3fs	לָקְחָה	she did	
+לקח	paal	irregular=lakach	future3ms	יִקַּח	he will	
+לקח	paal	irregular=lakach	future3mp	יִקְּחוּ	they will	
+לקח	paal	irregular=lakach	imperativeMs	קַח	you (m.), do it! (command)	
+אמר	paal	irregular=amar	infinitive	לוֹמַר	to do it (infinitive)	
+אמר	paal	irregular=amar	presentMs	אוֹמֵר	he does (present, masc. sing.)	
+אמר	paal	irregular=amar	presentFs	אוֹמֶרֶת	she does (present, fem. sing.)	
+אמר	paal	irregular=amar	past1s	אָמַרְתִּי	I did	
+אמר	paal	irregular=amar	past3ms	אָמַר	he did	
+אמר	paal	irregular=amar	past3fs	אָמְרָה	she did	
+אמר	paal	irregular=amar	future3ms	יֹאמַר	he will	
+אמר	paal	irregular=amar	future3mp	יֹאמְרוּ	they will	
+אמר	paal	irregular=amar	imperativeMs	אֱמוֹר	you (m.), do it! (command)	
+היה	paal	irregular=haya	infinitive	לִהְיוֹת	to do it (infinitive)	
+היה	paal	irregular=haya	past1s	הָיִיתִי	I did	
+היה	paal	irregular=haya	past3ms	הָיָה	he did	
+היה	paal	irregular=haya	past3fs	הָיְתָה	she did	
+היה	paal	irregular=haya	future3ms	יִהְיֶה	he will	
+היה	paal	irregular=haya	future3mp	יִהְיוּ	they will	
+היה	paal	irregular=haya	imperativeMs	הֱיֵה	you (m.), do it! (command)	
+יכל	paal	irregular=yakhol	presentMs	יָכוֹל	he does (present, masc. sing.)	
+יכל	paal	irregular=yakhol	presentFs	יְכוֹלָה	she does (present, fem. sing.)	
+יכל	paal	irregular=yakhol	past1s	יָכוֹלְתִּי	I did	
+יכל	paal	irregular=yakhol	past3ms	יָכוֹל	he did	
+יכל	paal	irregular=yakhol	past3fs	יָכְלָה	she did	
+יכל	paal	irregular=yakhol	future3ms	יוּכַל	he will	
+יכל	paal	irregular=yakhol	future3mp	יוּכְלוּ	they will	
+הלכ	paal	irregular=halakh	infinitive	לָלֶכֶת	to do it (infinitive)	
+הלכ	paal	irregular=halakh	presentMs	הוֹלֵךְ	he does (present, masc. sing.)	
+הלכ	paal	irregular=halakh	presentFs	הוֹלֶכֶת	she does (present, fem. sing.)	
+הלכ	paal	irregular=halakh	past1s	הָלַכְתִּי	I did	
+הלכ	paal	irregular=halakh	past3ms	הָלַךְ	he did	
+הלכ	paal	irregular=halakh	past3fs	הָלְכָה	she did	
+הלכ	paal	irregular=halakh	future3ms	יֵלֵךְ	he will	
+הלכ	paal	irregular=halakh	future3mp	יֵלְכוּ	they will	
+הלכ	paal	irregular=halakh	imperativeMs	לֵךְ	you (m.), do it! (command)	
+נתנ	paal	irregular=natan	infinitive	לָתֵת	to do it (infinitive)	
+נתנ	paal	irregular=natan	presentMs	נוֹתֵן	he does (present, masc. sing.)	
+נתנ	paal	irregular=natan	presentFs	נוֹתֶנֶת	she does (present, fem. sing.)	
+נתנ	paal	irregular=natan	past1s	נָתַתִּי	I did	
+נתנ	paal	irregular=natan	past3ms	נָתַן	he did	
+נתנ	paal	irregular=natan	past3fs	נָתְנָה	she did	
+נתנ	paal	irregular=natan	future3ms	יִתֵּן	he will	
+נתנ	paal	irregular=natan	future3mp	יִתְּנוּ	they will	
+נתנ	paal	irregular=natan	imperativeMs	תֵּן	you (m.), do it! (command)	
+קרא	paal		infinitive	לִקְרוֹא	to do it (infinitive)	
+קרא	paal		presentMs	קוֹרֵא	he does (present, masc. sing.)	
+קרא	paal		presentFs	קוֹרֵאת	she does (present, fem. sing.)	
+קרא	paal		past1s	קָרָאתִי	I did	
+קרא	paal		past3ms	קָרָא	he did	
+קרא	paal		past3fs	קָרְאָה	she did	
+קרא	paal		future3ms	יִקְרָא	he will	
+קרא	paal		future3mp	יִקְרְאוּ	they will	
+קרא	paal		imperativeMs	קְרָא	you (m.), do it! (command)	
+מצא	nifal		infinitive	לְהִמָּצֵא	to do it (infinitive)	
+מצא	nifal		presentMs	נִמְצָא	he does (present, masc. sing.)	
+מצא	nifal		presentFs	נִמְצֵאת	she does (present, fem. sing.)	
+מצא	nifal		past1s	נִמְצֵאתִי	I did	
+מצא	nifal		past3ms	נִמְצָא	he did	
+מצא	nifal		past3fs	נִמְצְאָה	she did	
+מצא	nifal		future3ms	יִמָּצֵא	he will	
+מצא	nifal		future3mp	יִמָּצְאוּ	they will	
+מצא	nifal		imperativeMs	הִמָּצֵא	you (m.), do it! (command)	
+נפל	paal	infinitive=merged	infinitive	לִפּוֹל	to do it (infinitive)	
+נפל	paal	infinitive=merged	presentMs	נוֹפֵל	he does (present, masc. sing.)	
+נפל	paal	infinitive=merged	presentFs	נוֹפֶלֶת	she does (present, fem. sing.)	
+נפל	paal	infinitive=merged	past1s	נָפַלְתִּי	I did	
+נפל	paal	infinitive=merged	past3ms	נָפַל	he did	
+נפל	paal	infinitive=merged	past3fs	נָפְלָה	she did	
+נפל	paal	infinitive=merged	future3ms	יִפּוֹל	he will	
+נפל	paal	infinitive=merged	future3mp	יִפְּלוּ	they will	
+נפל	paal	infinitive=merged	imperativeMs	נְפוֹל	you (m.), do it! (command)	
+נשא	paal	infinitive=short,sin	infinitive	לָשֵׂאת	to do it (infinitive)	
+נשא	paal	infinitive=short,sin	presentMs	נוֹשֵׂא	he does (present, masc. sing.)	
+נשא	paal	infinitive=short,sin	presentFs	נוֹשֵׂאת	she does (present, fem. sing.)	
+נשא	paal	infinitive=short,sin	past1s	נָשָׂאתִי	I did	
+נשא	paal	infinitive=short,sin	past3ms	נָשָׂא	he did	
+נשא	paal	infinitive=short,sin	past3fs	נָשְׂאָה	she did	
+נשא	paal	infinitive=short,sin	future3ms	יִשָּׂא	he will	
+נשא	paal	infinitive=short,sin	future3mp	יִשְּׂאוּ	they will	
+נשא	paal	infinitive=short,sin	imperativeMs	שָׂא	you (m.), do it! (command)	
+נגע	paal	infinitive=short	infinitive	לָגַעַת	to do it (infinitive)	
+נגע	paal	infinitive=short	presentMs	נוֹגֵעַ	he does (present, masc. sing.)	
+נגע	paal	infinitive=short	presentFs	נוֹגַעַת	she does (present, fem. sing.)	
+נגע	paal	infinitive=short	past1s	נָגַעְתִּי	I did	
+נגע	paal	infinitive=short	past3ms	נָגַע	he did	
+נגע	paal	infinitive=short	past3fs	נָגְעָה	she did	
+נגע	paal	infinitive=short	future3ms	יִגַּע	he will	
+נגע	paal	infinitive=short	future3mp	יִגְּעוּ	they will	
+נגע	paal	infinitive=short	imperativeMs	גַּע	you (m.), do it! (command)	
+נכר	hifil		infinitive	לְהַכִּיר	to do it (infinitive)	
+נכר	hifil		presentMs	מַכִּיר	he does (present, masc. sing.)	
+נכר	hifil		presentFs	מַכִּירָה	she does (present, fem. sing.)	
+נכר	hifil		past1s	הִכַּרְתִּי	I did	
+נכר	hifil		past3ms	הִכִּיר	he did	
+נכר	hifil		past3fs	הִכִּירָה	she did	
+נכר	hifil		future3ms	יַכִּיר	he will	
+נכר	hifil		future3mp	יַכִּירוּ	they will	
+נכר	hifil		imperativeMs	הַכֵּר	you (m.), do it! (command)	
+בוא	paal	middleVowel=o	infinitive	לָבוֹא	to do it (infinitive)	
+בוא	paal	middleVowel=o	presentMs	בָּא	he does (present, masc. sing.)	
+בוא	paal	middleVowel=o	presentFs	בָּאָה	she does (present, fem. sing.)	
+בוא	paal	middleVowel=o	past1s	בָּאתִי	I did	
+בוא	paal	middleVowel=o	past3ms	בָּא	he did	
+בוא	paal	middleVowel=o	past3fs	בָּאָה	she did	
+בוא	paal	middleVowel=o	future3ms	יָבוֹא	he will	
+בוא	paal	middleVowel=o	future3mp	יָבוֹאוּ	they will	
+בוא	paal	middleVowel=o	imperativeMs	בּוֹא	you (m.), do it! (command)	
+בוא	hifil		infinitive	לְהָבִיא	to do it (infinitive)	
+בוא	hifil		presentMs	מֵבִיא	he does (present, masc. sing.)	
+בוא	hifil		presentFs	מְבִיאָה	she does (present, fem. sing.)	
+בוא	hifil		past1s	הֵבֵאתִי	I did	
+בוא	hifil		past3ms	הֵבִיא	he did	
+בוא	hifil		past3fs	הֵבִיאָה	she did	
+בוא	hifil		future3ms	יָבִיא	he will	
+בוא	hifil		future3mp	יָבִיאוּ	they will	
+בוא	hifil		imperativeMs	הָבֵא	you (m.), do it! (command)	
+קומ	hifil		infinitive	לְהָקִים	to do it (infinitive)	
+קומ	hifil		presentMs	מֵקִים	he does (present, masc. sing.)	
+קומ	hifil		presentFs	מְקִימָה	she does (present, fem. sing.)	
+קומ	hifil		past1s	הֵקַמְתִּי	I did	
+קומ	hifil		past3ms	הֵקִים	he did	
+קומ	hifil		past3fs	הֵקִימָה	she did	
+קומ	hifil		future3ms	יָקִים	he will	
+קומ	hifil		future3mp	יָקִימוּ	they will	
+קומ	hifil		imperativeMs	הָקֵם	you (m.), do it! (command)	
+קומ	piel	intensive=doubled	infinitive	לְקַיֵּם	to do it (infinitive)	
+קומ	piel	intensive=doubled	presentMs	מְקַיֵּם	he does (present, masc. sing.)	
+קומ	piel	intensive=doubled	presentFs	מְקַיֶּמֶת	she does (present, fem. sing.)	
+קומ	piel	intensive=doubled	past1s	קִיַּמְתִּי	I did	
+קומ	piel	intensive=doubled	past3ms	קִיֵּם	he did	
+קומ	piel	intensive=doubled	past3fs	קִיְּמָה	she did	
+קומ	piel	intensive=doubled	future3ms	יְקַיֵּם	he will	
+קומ	piel	intensive=doubled	future3mp	יְקַיְּמוּ	they will	
+קומ	piel	intensive=doubled	imperativeMs	קַיֵּם	you (m.), do it! (command)	
+חזר	paal	firstGuttural=open	infinitive	לַחֲזוֹר	to do it (infinitive)	
+חזר	paal	firstGuttural=open	presentMs	חוֹזֵר	he does (present, masc. sing.)	
+חזר	paal	firstGuttural=open	presentFs	חוֹזֶרֶת	she does (present, fem. sing.)	
+חזר	paal	firstGuttural=open	past1s	חָזַרְתִּי	I did	
+חזר	paal	firstGuttural=open	past3ms	חָזַר	he did	
+חזר	paal	firstGuttural=open	past3fs	חָזְרָה	she did	
+חזר	paal	firstGuttural=open	future3ms	יַחֲזוֹר	he will	
+חזר	paal	firstGuttural=open	future3mp	יַחַזְרוּ	they will	
+חזר	paal	firstGuttural=open	imperativeMs	חֲזוֹר	you (m.), do it! (command)	
+עזר	nifal		infinitive	לְהֵעָזֵר	to do it (infinitive)	
+עזר	nifal		presentMs	נֶעֱזָר	he does (present, masc. sing.)	
+עזר	nifal		presentFs	נֶעֱזֶרֶת	she does (present, fem. sing.)	
+עזר	nifal		past1s	נֶעֱזַרְתִּי	I did	
+עזר	nifal		past3ms	נֶעֱזַר	he did	
+עזר	nifal		past3fs	נֶעֶזְרָה	she did	
+עזר	nifal		future3ms	יֵעָזֵר	he will	
+עזר	nifal		future3mp	יֵעָזְרוּ	they will	
+עזר	nifal		imperativeMs	הֵעָזֵר	you (m.), do it! (command)	
+רשמ	nifal		infinitive	לְהֵרָשֵׁם	to do it (infinitive)	
+רשמ	nifal		presentMs	נִרְשָׁם	he does (present, masc. sing.)	
+רשמ	nifal		presentFs	נִרְשֶׁמֶת	she does (present, fem. sing.)	
+רשמ	nifal		past1s	נִרְשַׁמְתִּי	I did	
+רשמ	nifal		past3ms	נִרְשַׁם	he did	
+רשמ	nifal		past3fs	נִרְשְׁמָה	she did	
+רשמ	nifal		future3ms	יֵרָשֵׁם	he will	
+רשמ	nifal		future3mp	יֵרָשְׁמוּ	they will	
+רשמ	nifal		imperativeMs	הֵרָשֵׁם	you (m.), do it! (command)	
+ישנ	paal	firstLetter=stays,presentType=stativeE	infinitive	לִישׁוֹן	to do it (infinitive)	
+ישנ	paal	firstLetter=stays,presentType=stativeE	presentMs	יָשֵׁן	he does (present, masc. sing.)	
+ישנ	paal	firstLetter=stays,presentType=stativeE	presentFs	יְשֵׁנָה	she does (present, fem. sing.)	
+ישנ	paal	firstLetter=stays,presentType=stativeE	past1s	יָשַׁנְתִּי	I did	
+ישנ	paal	firstLetter=stays,presentType=stativeE	past3ms	יָשַׁן	he did	
+ישנ	paal	firstLetter=stays,presentType=stativeE	past3fs	יָשְׁנָה	she did	
+ישנ	paal	firstLetter=stays,presentType=stativeE	future3ms	יִישַׁן	he will	
+ישנ	paal	firstLetter=stays,presentType=stativeE	future3mp	יִישְׁנוּ	they will	
+ילד	nifal		infinitive	לְהִוָּלֵד	to do it (infinitive)	
+ילד	nifal		presentMs	נוֹלָד	he does (present, masc. sing.)	
+ילד	nifal		presentFs	נוֹלֶדֶת	she does (present, fem. sing.)	
+ילד	nifal		past1s	נוֹלַדְתִּי	I did	
+ילד	nifal		past3ms	נוֹלַד	he did	
+ילד	nifal		past3fs	נוֹלְדָה	she did	
+ילד	nifal		future3ms	יִוָּלֵד	he will	
+ילד	nifal		future3mp	יִוָּלְדוּ	they will	
+ילד	nifal		imperativeMs	הִוָּלֵד	you (m.), do it! (command)	
+יצג	hifil	firstLetter=merges	infinitive	לְהַצִּיג	to do it (infinitive)	
+יצג	hifil	firstLetter=merges	presentMs	מַצִּיג	he does (present, masc. sing.)	
+יצג	hifil	firstLetter=merges	presentFs	מַצִּיגָה	she does (present, fem. sing.)	
+יצג	hifil	firstLetter=merges	past1s	הִצַּגְתִּי	I did	
+יצג	hifil	firstLetter=merges	past3ms	הִצִּיג	he did	
+יצג	hifil	firstLetter=merges	past3fs	הִצִּיגָה	she did	
+יצג	hifil	firstLetter=merges	future3ms	יַצִּיג	he will	
+יצג	hifil	firstLetter=merges	future3mp	יַצִּיגוּ	they will	
+יצג	hifil	firstLetter=merges	imperativeMs	הַצֵּג	you (m.), do it! (command)	
+ברכ	piel		infinitive	לְבָרֵךְ	to do it (infinitive)	
+ברכ	piel		presentMs	מְבָרֵךְ	he does (present, masc. sing.)	
+ברכ	piel		presentFs	מְבָרֶכֶת	she does (present, fem. sing.)	
+ברכ	piel		past1s	בֵּרַכְתִּי	I did	
+ברכ	piel		past3ms	בֵּרֵךְ	he did	
+ברכ	piel		past3fs	בֵּרְכָה	she did	
+ברכ	piel		future3ms	יְבָרֵךְ	he will	
+ברכ	piel		future3mp	יְבָרְכוּ	they will	
+ברכ	piel		imperativeMs	בָּרֵךְ	you (m.), do it! (command)	
+נקה	piel		infinitive	לְנַקּוֹת	to do it (infinitive)	
+נקה	piel		presentMs	מְנַקֶּה	he does (present, masc. sing.)	
+נקה	piel		presentFs	מְנַקָּה	she does (present, fem. sing.)	
+נקה	piel		past1s	נִקִּיתִי	I did	
+נקה	piel		past3ms	נִקָּה	he did	
+נקה	piel		past3fs	נִקְּתָה	she did	
+נקה	piel		future3ms	יְנַקֶּה	he will	
+נקה	piel		future3mp	יְנַקּוּ	they will	
+נקה	piel		imperativeMs	נַקֵּה	you (m.), do it! (command)	
+נסה	hitpael		infinitive	לְהִתְנַסּוֹת	to do it (infinitive)	
+נסה	hitpael		presentMs	מִתְנַסֶּה	he does (present, masc. sing.)	
+נסה	hitpael		presentFs	מִתְנַסָּה	she does (present, fem. sing.)	
+נסה	hitpael		past1s	הִתְנַסֵּיתִי	I did	
+נסה	hitpael		past3ms	הִתְנַסָּה	he did	
+נסה	hitpael		past3fs	הִתְנַסְּתָה	she did	
+נסה	hitpael		future3ms	יִתְנַסֶּה	he will	
+נסה	hitpael		future3mp	יִתְנַסּוּ	they will	
+נסה	hitpael		imperativeMs	הִתְנַסֵּה	you (m.), do it! (command)	
+מדד	paal		infinitive	לִמְדּוֹד	to do it (infinitive)	
+מדד	paal		presentMs	מוֹדֵד	he does (present, masc. sing.)	
+מדד	paal		presentFs	מוֹדֶדֶת	she does (present, fem. sing.)	
+מדד	paal		past1s	מָדַדְתִּי	I did	
+מדד	paal		past3ms	מָדַד	he did	
+מדד	paal		past3fs	מָדְדָה	she did	
+מדד	paal		future3ms	יִמְדּוֹד	he will	
+מדד	paal		future3mp	יִמְדְּדוּ	they will	
+מדד	paal		imperativeMs	מְדוֹד	you (m.), do it! (command)	
+קלל	hifil		infinitive	לְהָקֵל	to do it (infinitive)	
+קלל	hifil		presentMs	מֵקֵל	he does (present, masc. sing.)	
+קלל	hifil		presentFs	מְקִלָּה	she does (present, fem. sing.)	
+קלל	hifil		past1s	הֵקַלְתִּי	I did	
+קלל	hifil		past3ms	הֵקֵל	he did	
+קלל	hifil		past3fs	הֵקֵלָּה	she did	
+קלל	hifil		future3ms	יָקֵל	he will	
+קלל	hifil		future3mp	יָקֵלּוּ	they will	
+קלל	hifil		imperativeMs	הָקֵל	you (m.), do it! (command)	
+סבב	piel	intensive=polel	infinitive	לְסוֹבֵב	to do it (infinitive)	
+סבב	piel	intensive=polel	presentMs	מְסוֹבֵב	he does (present, masc. sing.)	
+סבב	piel	intensive=polel	presentFs	מְסוֹבֶבֶת	she does (present, fem. sing.)	
+סבב	piel	intensive=polel	past1s	סוֹבַבְתִּי	I did	
+סבב	piel	intensive=polel	past3ms	סוֹבֵב	he did	
+סבב	piel	intensive=polel	past3fs	סוֹבְבָה	she did	
+סבב	piel	intensive=polel	future3ms	יְסוֹבֵב	he will	
+סבב	piel	intensive=polel	future3mp	יְסוֹבְבוּ	they will	
+סבב	piel	intensive=polel	imperativeMs	סוֹבֵב	you (m.), do it! (command)	
+תרגמ	piel		infinitive	לְתַרְגֵּם	to do it (infinitive)	
+תרגמ	piel		presentMs	מְתַרְגֵּם	he does (present, masc. sing.)	
+תרגמ	piel		presentFs	מְתַרְגֶּמֶת	she does (present, fem. sing.)	
+תרגמ	piel		past1s	תִּרְגַּמְתִּי	I did	
+תרגמ	piel		past3ms	תִּרְגֵּם	he did	
+תרגמ	piel		past3fs	תִּרְגְּמָה	she did	
+תרגמ	piel		future3ms	יְתַרְגֵּם	he will	
+תרגמ	piel		future3mp	יְתַרְגְּמוּ	they will	
+תרגמ	piel		imperativeMs	תַּרְגֵּם	you (m.), do it! (command)	
+אהב	paal		infinitive	לֶאֱהוֹב	to do it (infinitive)	
+אהב	paal		presentMs	אוֹהֵב	he does (present, masc. sing.)	
+אהב	paal		presentFs	אוֹהֶבֶת	she does (present, fem. sing.)	
+אהב	paal		past1s	אָהַבְתִּי	I did	
+אהב	paal		past3ms	אָהַב	he did	
+אהב	paal		past3fs	אָהֲבָה	she did	
+אהב	paal		future3ms	יֹאהַב	he will	
+אהב	paal		future3mp	יֹאהֲבוּ	they will	
+אהב	paal		imperativeMs	אֱהַב	you (m.), do it! (command)	
+בנה	nifal		infinitive	לְהִבָּנוֹת	to do it (infinitive)	
+בנה	nifal		presentMs	נִבְנֶה	he does (present, masc. sing.)	
+בנה	nifal		presentFs	נִבְנֵית	she does (present, fem. sing.)	
+בנה	nifal		past1s	נִבְנֵיתִי	I did	
+בנה	nifal		past3ms	נִבְנָה	he did	
+בנה	nifal		past3fs	נִבְנְתָה	she did	
+בנה	nifal		future3ms	יִבָּנֶה	he will	
+בנה	nifal		future3mp	יִבָּנוּ	they will	
+בנה	nifal		imperativeMs	הִבָּנֵה	you (m.), do it! (command)	
+קוה	piel		infinitive	לְקַוּוֹת	to do it (infinitive)	
+קוה	piel		presentMs	מְקַוֶּה	he does (present, masc. sing.)	
+קוה	piel		presentFs	מְקַוָּה	she does (present, fem. sing.)	
+קוה	piel		past1s	קִוִּיתִי	I did	
+קוה	piel		past3ms	קִוָּה	he did	
+קוה	piel		past3fs	קִוְּתָה	she did	
+קוה	piel		future3ms	יְקַוֶּה	he will	
+קוה	piel		future3mp	יְקַוּוּ	they will	
+קוה	piel		imperativeMs	קַוֵּה	you (m.), do it! (command)	
+נוח	paal		infinitive	לָנוּחַ	to do it (infinitive)	
+נוח	paal		presentMs	נָח	he does (present, masc. sing.)	
+נוח	paal		presentFs	נָחָה	she does (present, fem. sing.)	
+נוח	paal		past1s	נַחְתִּי	I did	
+נוח	paal		past3ms	נָח	he did	
+נוח	paal		past3fs	נָחָה	she did	
+נוח	paal		future3ms	יָנוּחַ	he will	
+נוח	paal		future3mp	יָנוּחוּ	they will	
+נוח	paal		imperativeMs	נוּחַ	you (m.), do it! (command)	
+חזק	paal	futureVowel=a,presentType=stativeE	infinitive	לַחֲזוֹק	to do it (infinitive)	
+חזק	paal	futureVowel=a,presentType=stativeE	presentMs	חָזֵק	he does (present, masc. sing.)	
+חזק	paal	futureVowel=a,presentType=stativeE	presentFs	חֲזֵקָה	she does (present, fem. sing.)	
+חזק	paal	futureVowel=a,presentType=stativeE	past1s	חָזַקְתִּי	I did	
+חזק	paal	futureVowel=a,presentType=stativeE	past3ms	חָזַק	he did	
+חזק	paal	futureVowel=a,presentType=stativeE	past3fs	חָזְקָה	she did	
+חזק	paal	futureVowel=a,presentType=stativeE	future3ms	יֶחֱזַק	he will	
+חזק	paal	futureVowel=a,presentType=stativeE	future3mp	יֶחֶזְקוּ	they will	
+חזק	paal	futureVowel=a,presentType=stativeE	imperativeMs	חֲזַק	you (m.), do it! (command)	
+סוג	nifal		infinitive	לְהִסּוֹג	to do it (infinitive)	
+סוג	nifal		presentMs	נָסוֹג	he does (present, masc. sing.)	
+סוג	nifal		presentFs	נְסוֹגָה	she does (present, fem. sing.)	
+סוג	nifal		past1s	נְסוּגוֹתִי	I did	
+סוג	nifal		past3ms	נָסוֹג	he did	
+סוג	nifal		past3fs	נָסוֹגָה	she did	
+סוג	nifal		future3ms	יִסּוֹג	he will	
+סוג	nifal		future3mp	יִסּוֹגוּ	they will	
+סוג	nifal		imperativeMs	הִסּוֹג	you (m.), do it! (command)	
+כונ	nifal		infinitive	לְהִכּוֹן	to do it (infinitive)	
+כונ	nifal		presentMs	נָכוֹן	he does (present, masc. sing.)	
+כונ	nifal		presentFs	נְכוֹנָה	she does (present, fem. sing.)	
+כונ	nifal		past1s	נְכוּנוֹתִי	I did	
+כונ	nifal		past3ms	נָכוֹן	he did	
+כונ	nifal		past3fs	נָכוֹנָה	she did	
+כונ	nifal		future3ms	יִכּוֹן	he will	
+כונ	nifal		future3mp	יִכּוֹנוּ	they will	
+כונ	nifal		imperativeMs	הִכּוֹן	you (m.), do it! (command)	

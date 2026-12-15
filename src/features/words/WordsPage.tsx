@@ -1,7 +1,7 @@
 // The learner's word list: what is due, search (niqqud and final letters ignored), the list.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { EmptyState } from '../../components/EmptyState';
 import { HebrewText } from '../../components/HebrewText';
 import { Icon } from '../../components/Icon';
@@ -27,46 +27,68 @@ function dueLabel(n: number): string {
   return n === 1 ? '1 card due' : `${n} cards due`;
 }
 
+const QUERY_KEY = 'wordsQuery';
+
+function queryOf(state: unknown): string {
+  const value = (state as Record<string, unknown> | null)?.[QUERY_KEY];
+  return typeof value === 'string' ? value : '';
+}
+
 /**
- * The search text. It keeps its own state (so the caret never jumps), starts from `?q=`,
- * mirrors each change back to it, and follows `?q=` when it changes for another reason.
- * Values this page wrote itself are remembered, so the late arrival of its own update is
- * not mistaken for an outside change.
+ * The search text. It keeps its own state (so the caret never jumps), starts from the state
+ * of the current history entry, writes each change back to it (never to the address, which
+ * analytics can read), and follows that state when it changes for another reason. Values this
+ * page wrote itself are remembered, so the late arrival of its own update is not mistaken for
+ * an outside change.
  */
 function useSearchQuery(): [string, (value: string) => void] {
-  const [params, setParams] = useSearchParams();
-  const urlQ = params.get('q') ?? '';
-  const [query, setQuery] = useState(urlQ);
-  const requested = useRef(urlQ);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const stateQ = queryOf(location.state);
+  const [query, setQuery] = useState(stateQ);
+  const requested = useRef(stateQ);
   const pending = useRef<string[]>([]);
-  const seen = useRef(urlQ);
+  const seen = useRef(stateQ);
+
+  // An old address may still carry a search parameter: drop it, keeping the entry's state.
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!params.has('q')) return;
+    params.delete('q');
+    const search = params.toString();
+    navigate(
+      { pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash },
+      { replace: true, state: location.state, preventScrollReset: true },
+    );
+  }, [location.search, location.pathname, location.hash, location.state, navigate]);
 
   useEffect(() => {
-    if (seen.current === urlQ) return;
-    seen.current = urlQ;
-    const at = pending.current.indexOf(urlQ);
+    if (seen.current === stateQ) return;
+    seen.current = stateQ;
+    const at = pending.current.indexOf(stateQ);
     if (at !== -1) {
       pending.current = pending.current.slice(at + 1);
       return;
     }
     pending.current = [];
-    requested.current = urlQ;
-    setQuery(urlQ);
-  }, [urlQ]);
+    requested.current = stateQ;
+    setQuery(stateQ);
+  }, [stateQ]);
 
   function change(value: string) {
     setQuery(value);
     if (value === requested.current) return;
     requested.current = value;
     pending.current.push(value);
-    setParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (value === '') next.delete('q');
-        else next.set('q', value);
-        return next;
+    const rest = { ...((location.state as Record<string, unknown> | null) ?? {}) };
+    delete rest[QUERY_KEY];
+    navigate(
+      { pathname: location.pathname, search: location.search, hash: location.hash },
+      {
+        replace: true,
+        state: value === '' ? rest : { ...rest, [QUERY_KEY]: value },
+        preventScrollReset: true,
       },
-      { replace: true, preventScrollReset: true },
     );
   }
 

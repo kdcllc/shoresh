@@ -5,10 +5,12 @@ import '@fontsource/noto-sans-hebrew/700.css';
 import './styles.css';
 import { App } from './App';
 import { startAppUpdates } from './state/appUpdate';
+import { startClarity } from './state/clarity';
 import { applyTheme, getThemeChoice } from './state/theme';
 
 applyTheme(getThemeChoice());
 startAppUpdates();
+startClarity();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

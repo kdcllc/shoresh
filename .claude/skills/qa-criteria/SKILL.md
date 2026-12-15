@@ -19,7 +19,7 @@ clean every surface is.
 
 ## Per-surface criteria
 
-Hebrew text renders right-to-left inside left-to-right English UI without punctuation jumping; niqqud stays attached to its letters; the app works offline after first load.
+Hebrew text renders right-to-left inside left-to-right English UI without punctuation jumping; niqqud stays attached to its letters; the app works offline after first load. Sign-in, sign-out and session expiry leave the words on the device; changes made offline reach a second device after reconnecting; API errors carry only a code, never internal details.
 
 ## Cross-cutting checks
 

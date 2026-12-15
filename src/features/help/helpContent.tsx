@@ -1,0 +1,319 @@
+// The lessons of the Help page. Every example word is built by the engine (`conjugate`,
+// `buildNouns`) from a built-in root or a root of the research table; nothing is typed by hand
+// except binyan names, pattern names, roots, single letters and the notes of RULE_NOTES.
+// Hebrew goes through HebrewText (MixedText for text that mixes Hebrew and English).
+
+import type { ReactNode } from 'react';
+import { HebrewText } from '../../components/HebrewText';
+import { conjugate } from '../../domain/morphology/conjugate';
+import { buildNouns } from '../../domain/morphology/nouns';
+import type { FormSlot } from '../../domain/morphology/types';
+import { BINYANIM, formatRoot } from '../../domain/roots';
+import type { Binyan } from '../../domain/types';
+import { MixedText } from '../build/MixedText';
+
+export interface HelpPart {
+  id: string;
+  /** A small heading for a part of a lesson with several parts. */
+  title?: ReactNode;
+  body: ReactNode;
+}
+
+export interface HelpLesson {
+  id: string;
+  title: string;
+  parts: HelpPart[];
+}
+
+/** The longest a part of a lesson may be, in words. */
+export const MAX_PART_WORDS = 80;
+
+/** A form from the engine; empty when the engine has none. */
+export function formOf(root: string, binyan: Binyan, slot: FormSlot): string {
+  const result = conjugate(root, binyan);
+  return result.ok ? (result.conjugation.forms[slot]?.hebrew ?? '') : '';
+}
+
+// eslint-disable-next-line react-refresh/only-export-components -- lesson data and its helper pieces live together
+function Forms({ root, binyan, items }: { root: string; binyan: Binyan; items: Array<[FormSlot, string]> }) {
+  return (
+    <ul className="help-forms">
+      {items.map(([slot, who]) => {
+        const hebrew = formOf(root, binyan, slot);
+        return hebrew === '' ? null : (
+          <li key={slot}>
+            <span className="help-who"><MixedText text={who} /></span> <HebrewText text={hebrew} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+// eslint-disable-next-line react-refresh/only-export-components -- lesson data and its helper pieces live together
+function Example({ children }: { children: ReactNode }) {
+  return <p className="help-example">{children}</p>;
+}
+
+// eslint-disable-next-line react-refresh/only-export-components -- lesson data and its helper pieces live together
+function Root({ root }: { root: string }) {
+  return <HebrewText text={formatRoot(root)} />;
+}
+
+/** The singular of the first candidate a pattern builds for a root, or ''. */
+function nounOf(root: string, patternId: string): string {
+  return buildNouns(root).candidates.find((c) => c.pattern.id === patternId)?.singular ?? '';
+}
+
+const BINYAN_PARTS: Record<Binyan, ReactNode> = {
+  paal: (
+    <>
+      <p>The plainest pattern and the most common. Many everyday verbs use it, such as writing, eating and going. It has more small variations than the other six, so Shoresh sometimes has to guess a detail.</p>
+      <Forms root="כתב" binyan="paal" items={[['infinitive', 'to write'], ['past3ms', 'he wrote']]} />
+    </>
+  ),
+  nifal: (
+    <>
+      <p>Starts with ni- in the past. It often means that something happens to the subject, like being closed, but not always: entering is a plain action.</p>
+      <Forms root="כנס" binyan="nifal" items={[['infinitive', 'to enter'], ['past3ms', 'he entered']]} />
+    </>
+  ),
+  piel: (
+    <>
+      <p>Common, and the pattern most used for new verbs. The past starts with the first root letter and an i sound. It can mean doing something with more effort, but very often it is a plain action.</p>
+      <Forms root="דבר" binyan="piel" items={[['infinitive', 'to speak'], ['past3ms', 'he spoke']]} />
+    </>
+  ),
+  pual: (
+    <>
+      <p>The passive partner of pi'el: the action is done to the subject. It has no infinitive (the "to ..." form, like "to write") and no command form. You mostly meet its present form, used like a describing word, such as "told".</p>
+      <Forms root="ספר" binyan="pual" items={[['presentMs', 'told (present)'], ['past3ms', 'it was told']]} />
+    </>
+  ),
+  hifil: (
+    <>
+      <p>Starts with hi- in the past and ma- in the present. It often means making something happen, but not always: feeling and beginning are not about causing.</p>
+      <Forms root="רגש" binyan="hifil" items={[['infinitive', 'to feel'], ['past3ms', 'he felt']]} />
+    </>
+  ),
+  hufal: (
+    <>
+      <p>The passive partner of hif'il, starting with hu- in the past and mu- in the present. Like pu'al, it has no infinitive and no command form, and it is less common.</p>
+      <Forms root="רגש" binyan="hufal" items={[['presentMs', 'felt (present)'], ['past3ms', 'it was felt']]} />
+    </>
+  ),
+  hitpael: (
+    <>
+      <p>Starts with hit- in the past. It often means doing something to yourself or to each other, like getting dressed, but some verbs just mean becoming something.</p>
+      <Forms root="לבש" binyan="hitpael" items={[['infinitive', 'to get dressed'], ['past3ms', 'he got dressed']]} />
+    </>
+  ),
+};
+
+export const HELP_LESSONS: readonly HelpLesson[] = [
+  {
+    id: 'what-is-a-root',
+    title: 'What a root is',
+    parts: [
+      {
+        id: 'root-1',
+        body: (
+          <>
+            <p>
+              Most Hebrew words grow from a root, usually three letters that carry a core idea. Letters get vowel signs, called niqqud, and other letters around them, but the root letters stay in order.
+            </p>
+            <Example>
+              The root <Root root="כתב" /> is about writing. You find it in <HebrewText text={formOf('כתב', 'paal', 'past3ms')} /> (he wrote).
+            </Example>
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'binyan',
+    title: 'What a binyan is',
+    parts: [
+      {
+        id: 'binyan-1',
+        body: (
+          <>
+            <p>
+              A binyan is a fixed shape that a root is poured into to make a verb. Each shape has its own vowels and sometimes extra letters at the front. There are seven. The meaning of a binyan is only a tendency, with exceptions, so you learn each verb with its binyan.
+            </p>
+            <Forms root="למד" binyan="paal" items={[['infinitive', 'to learn']]} />
+            <Forms root="למד" binyan="piel" items={[['infinitive', 'to teach']]} />
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'seven-binyanim',
+    title: 'The seven binyanim',
+    parts: BINYANIM.map((b) => ({
+      id: `binyan-${b.id}`,
+      title: (
+        <>
+          {b.name} <HebrewText text={b.hebrew} />
+        </>
+      ),
+      body: BINYAN_PARTS[b.id],
+    })),
+  },
+  {
+    id: 'present',
+    title: 'Present tense',
+    parts: [
+      {
+        id: 'present-1',
+        body: (
+          <>
+            <p>
+              The present has four forms. They show whether the doer is a man or a woman, one or many, but not the person: "I write" and "he writes" look the same. The infinitive is the "to ..." form, like "to write".
+            </p>
+            <Forms
+              root="כתב"
+              binyan="paal"
+              items={[['presentMs', 'one man'], ['presentFs', 'one woman'], ['presentMp', 'men, or a mixed group'], ['presentFp', 'women']]}
+            />
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'past',
+    title: 'Past tense',
+    parts: [
+      {
+        id: 'past-1',
+        body: (
+          <>
+            <p>In the past, an ending shows who did the action: -ti is "I", -ta is "you" (to a man), -nu is "we" and -u is "they". "He" has no ending.</p>
+            <Forms
+              root="כתב"
+              binyan="paal"
+              items={[['past1s', 'I wrote'], ['past2ms', 'you wrote (to a man)'], ['past3ms', 'he wrote'], ['past3fs', 'she wrote'], ['past1p', 'we wrote'], ['past3p', 'they wrote']]}
+            />
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'future',
+    title: 'Future tense and commands',
+    parts: [
+      {
+        id: 'future-1',
+        body: (
+          <>
+            <p>
+              In the future, a letter at the front shows who: in pa'al, "e" for "I", "yi" for "he", "ni" for "we". In other binyanim its vowel can differ. In pa'al, a command, called the imperative, is shorter. Forms ending in -na are formal; Shoresh hides them until you ask.
+            </p>
+            <Forms
+              root="כתב"
+              binyan="paal"
+              items={[['future1s', 'I will write'], ['future3ms', 'he will write'], ['future1p', 'we will write'], ['imperativeMs', 'write! (to a man)']]}
+            />
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'weak-roots',
+    title: 'Weak roots',
+    parts: [
+      {
+        id: 'weak-1',
+        body: (
+          <>
+            <p>
+              Some root letters cannot follow the usual pattern. They may disappear, turn into a vowel, or refuse the dot that marks a doubled letter. Roots with such letters are called weak. Their verbs still follow rules, and Shoresh names the rule for each form.
+            </p>
+            <Forms root="ישב" binyan="paal" items={[['infinitive', 'to sit: the י is gone']]} />
+            <Forms root="גור" binyan="paal" items={[['past3ms', 'he lived: the ו is gone']]} />
+            <Forms root="בנה" binyan="paal" items={[['past1s', 'I built: the ה became י']]} />
+          </>
+        ),
+      },
+      {
+        id: 'weak-2',
+        body: (
+          <p>
+            Sometimes a weak root has more than one possible form, and the rules cannot tell which one the verb uses. Shoresh then says it guessed, and offers a choice so you can pick the right one.
+          </p>
+        ),
+      },
+      {
+        id: 'weak-3',
+        title: 'What the rules do not cover',
+        body: (
+          <p>
+            <MixedText text={`The rules do not cover every verb. Some verbs with a middle ו that is said "v", a final ה that is really pronounced, a first י that stays in hif'il, or a root whose last two letters are the same can come out wrong. So can newer verbs from foreign words and some irregular verbs. Check a form on Pealim, an online Hebrew dictionary, before you trust it.`} />
+          </p>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'noun-patterns',
+    title: 'Noun patterns',
+    parts: [
+      {
+        id: 'nouns-1',
+        body: (
+          <>
+            <p>
+              Like verbs, many nouns pour a root into a fixed shape. Some shapes hint at a meaning: a place, a tool, a person who does something. It is a hint, not a promise, and many shapes built this way are not real words.
+            </p>
+            <Example>
+              From <Root root="כתב" />: <HebrewText text={nounOf('כתב', 'miccac')} /> (a letter) and <HebrewText text={nounOf('כתב', 'cocec.doer')} /> (a writer).
+            </Example>
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'labels',
+    title: 'What the labels mean',
+    parts: [
+      {
+        id: 'labels-1',
+        body: (
+          <ul className="help-labels">
+            <li><strong>Built-in word</strong>: it is in Shoresh's own word list.</li>
+            <li><strong>Found on Pealim</strong>: Pealim has this word, spelled the same way.</li>
+            <li><strong>Found on Pealim, spelled differently</strong>: Pealim has the word, but with another spelling. A detail may have been guessed, so the table may be wrong.</li>
+            <li><strong>Possible word, not confirmed</strong>: built by rule, or taken from a short list of irregular verbs. It has not been checked, or Pealim did not show it.</li>
+            <li><strong>Not found on Pealim with this spelling</strong>: it may still exist.</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'labels-2',
+        title: 'Why a possible word may not exist',
+        body: (
+          <p>
+            Shoresh builds shapes from rules. A shape can be correct and still not be used: each root uses only some of the binyanim and noun shapes, and leaves the others unused. Only a tap on "Check on Pealim" or "Check all" asks the website. Nothing is sent before that.
+          </p>
+        ),
+      },
+    ],
+  },
+];
+
+/** The extra sections after the lessons: the full lists. */
+export const HELP_REFERENCE = [
+  { id: 'all-patterns', title: 'All noun patterns' },
+  { id: 'all-notes', title: 'All "why this form?" notes' },
+] as const;
+
+export const RELIABILITY_TEXT = {
+  regular: 'Usually reliable',
+  hint: 'A hint only',
+  irregular: 'No fixed meaning',
+} as const;

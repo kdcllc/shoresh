@@ -1079,6 +1079,9 @@ describe('the welcome on the sign-in screen', () => {
     expect(kept).toHaveTextContent('your email address, your learner names, your words, your reviews and your stories');
     expect(kept).toHaveTextContent('scrambled form of your email address and of your network address');
     expect(kept).toHaveTextContent('delete your account in Settings');
+    expect(kept).toHaveTextContent('Shoresh uses Microsoft Clarity to see how it is used');
+    expect(kept).toHaveTextContent('All text on the screen is hidden');
+    expect(within(kept).getByRole('link', { name: /Microsoft privacy statement/ })).toHaveAttribute('href', 'https://privacy.microsoft.com/privacystatement');
 
     // The email field comes before the long text.
     const field = screen.getByRole('textbox', { name: 'Email' });

@@ -88,9 +88,18 @@ this to the whole suite.
 | Changed path | First tests to run |
 |---|---|
 | `src/domain/<x>.ts` | `src/domain/<x>.test.ts` |
+| `src/domain/api.ts` | `api/src` and `src/data/apiClient.test.ts` |
 | `src/data/**` | `src/data/*.test.ts` |
+| `src/state/**` | `src/state/*.test.ts*` |
+| `src/data/syncStore.ts`, `src/state/syncEngine.ts` | also `tests/accountSync.test.tsx` |
 | `src/features/<f>/**` | `src/features/<f>/*.test.tsx` |
 | `src/components/**` | `src/components/*.test.tsx` |
+| `api/src/lib/<x>.ts` | `api/src/lib/<x>.test.ts`, then `api/src/functions` |
+| `api/src/functions/<x>.ts` | `api/src/functions/<x>.test.ts` |
+| `api/build.mjs` | `tests/node/apiBundle.test.ts` |
+| `vite.config.ts` | `tests/node/pwaConfig.test.ts` |
+| `infra/**`, `.github/workflows/**` | `tests/node/deployConfig.test.ts` |
+| `scripts/pealim-words.ts` | `tests/node/pealimWords.test.ts` |
 
 ### Discover extras
 

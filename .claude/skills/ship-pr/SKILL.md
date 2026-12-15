@@ -126,7 +126,7 @@ git diff "$PR_TARGET_REMOTE/$BASE"...HEAD --stat
 
 Inspect the actual changes in the most-changed files. Group changes by area so the
 technical breakdown reflects real structure — use the project's layers:
-Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder) → Seed data (src/domain/seed: original root families and words) → Data (src/data: Dexie schema, repositories, export/import) → UI (src/features + src/components: vocabulary, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/).
+Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder, import parsing, shared API types) → Seed data (src/domain/seed: original root families and words) → API (api/src/lib, then api/src/functions: sign-in, account, sync, Pealim lookup) → Data (src/data: Dexie schema, repositories, export/import, API client, sync store) → State (src/state: account, sync engine, app update, theme) → UI (src/features + src/components: welcome, account, words, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/).
 
 ### Step 5: Draft the PR title + body
 

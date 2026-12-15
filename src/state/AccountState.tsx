@@ -194,9 +194,8 @@ export function download(text: string, fileName: string): void {
   const a = document.createElement('a');
   a.href = url;
   a.download = fileName;
-  document.body.appendChild(a);
+  // The link never enters the document: Microsoft Clarity watches the document and would read the file name.
   a.click();
-  a.remove();
   // Revoke later: revoking right after click() can cancel the download in some browsers.
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }

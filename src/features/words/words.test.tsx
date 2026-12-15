@@ -309,23 +309,33 @@ describe('WordsPage', () => {
     expect(screen.queryByText('2 cards due')).not.toBeInTheDocument();
   });
 
-  it('starts the search box from ?q= and keeps what is typed, even when typing fast', async () => {
+  it('ignores ?q= in the address, drops it, and keeps what is typed, even when typing fast', async () => {
     const me = await ensureDefaultLearner();
     await addWord(me.id, input(SEFER, 'book'));
     await addWord(me.id, input(MELEKH, 'king'));
-    await renderApp('/?q=%D7%A1%D7%A4%D7%A8');
+    const router = createMemoryRouter([{ path: '/', element: <WordsPage /> }], {
+      initialEntries: ['/?q=%D7%A1%D7%A4%D7%A8&keep=1'],
+    });
     const user = userEvent.setup({ delay: null });
+    render(
+      <AppStateProvider>
+        <ToastProvider>
+          <RouterProvider router={router} />
+        </ToastProvider>
+      </AppStateProvider>,
+    );
     const box = await screen.findByRole('searchbox', { name: 'Search' });
-    expect(box).toHaveValue('ספר');
-    await waitFor(() => expect(listedHebrew()).toEqual([SEFER]));
+    expect(box).toHaveValue('');
+    await waitFor(() => expect(router.state.location.search).toBe('?keep=1'));
+    await waitFor(() => expect(listedHebrew()).toHaveLength(2));
 
-    await user.clear(box);
     await user.type(box, 'a quick brown fox');
     await new Promise((r) => setTimeout(r, 50));
     expect(box).toHaveValue('a quick brown fox');
+    expect(router.state.location.search).toBe('?keep=1');
   });
 
-  it('follows ?q= when the Words link clears it, mirrors with replace, and Back restores the box', async () => {
+  it('keeps the text in the entry state, never in the address, and Back restores it', async () => {
     const me = await ensureDefaultLearner();
     await addWord(me.id, input(SEFER, 'book'));
     const router = createMemoryRouter(
@@ -345,23 +355,29 @@ describe('WordsPage', () => {
     );
     const box = await screen.findByRole('searchbox', { name: 'Search' });
     await user.type(box, 'zz');
-    await waitFor(() => expect(router.state.location.search).toBe('?q=zz'));
+    await waitFor(() => expect(router.state.location.state).toEqual({ wordsQuery: 'zz' }));
+    expect(router.state.location.search).toBe('');
+    expect(router.state.location.hash).toBe('');
 
     await act(() => router.navigate('/words/x'));
     expect(screen.getByText('a word page')).toBeInTheDocument();
     await act(() => router.navigate(-1));
-    // One entry was replaced, not pushed: Back lands on the full query, not on "z".
-    expect(router.state.location.search).toBe('?q=zz');
+    // One entry was replaced, not pushed: Back lands on the full text, not on "z".
+    expect(router.state.location.state).toEqual({ wordsQuery: 'zz' });
     expect(await screen.findByRole('searchbox', { name: 'Search' })).toHaveValue('zz');
+    expect(listedHebrew()).toEqual([]);
 
     await act(() => router.navigate('/'));
     await waitFor(() => expect(screen.getByRole('searchbox', { name: 'Search' })).toHaveValue(''));
+    await waitFor(() => expect(listedHebrew()).toEqual([SEFER]));
   });
 
-  it('mirrors each change to ?q= with replace and preventScrollReset', async () => {
+  it('writes each change with replace and preventScrollReset, keeping other state of the entry', async () => {
     const me = await ensureDefaultLearner();
     await addWord(me.id, input(SEFER, 'book'));
-    const router = createMemoryRouter([{ path: '/', element: <WordsPage /> }], { initialEntries: ['/'] });
+    const router = createMemoryRouter([{ path: '/', element: <WordsPage /> }], {
+      initialEntries: [{ pathname: '/', state: { other: 1 } }],
+    });
     const spy = vi.spyOn(router, 'navigate');
     const user = userEvent.setup();
     render(
@@ -371,15 +387,20 @@ describe('WordsPage', () => {
         </ToastProvider>
       </AppStateProvider>,
     );
-    await user.type(await screen.findByRole('searchbox', { name: 'Search' }), 'q');
-    await waitFor(() => expect(router.state.location.search).toBe('?q=q'));
+    const box = await screen.findByRole('searchbox', { name: 'Search' });
+    await user.type(box, 'q');
+    await waitFor(() => expect(router.state.location.state).toEqual({ other: 1, wordsQuery: 'q' }));
     expect(spy).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ replace: true, preventScrollReset: true }),
     );
+    expect(router.state.location.search).toBe('');
+
+    await user.clear(box);
+    await waitFor(() => expect(router.state.location.state).toEqual({ other: 1 }));
   });
 
-  it('does not mistake the late arrival of its own ?q= update for an outside change', async () => {
+  it('does not mistake the late arrival of its own update for an outside change', async () => {
     const me = await ensureDefaultLearner();
     await addWord(me.id, input(SEFER, 'book'));
     const router = createMemoryRouter([{ path: '/', element: <WordsPage /> }], { initialEntries: ['/'] });
@@ -401,11 +422,14 @@ describe('WordsPage', () => {
     const box = await screen.findByRole('searchbox', { name: 'Search' });
     await user.type(box, 'abcdef');
     expect(asked).toBe(6);
-    // The first update ("?q=a") arrives while the box already holds the whole word.
-    await waitFor(() => expect(router.state.location.search).toBe('?q=a'));
+    // The first update ("a") arrives while the box already holds the whole word.
+    await waitFor(() => expect(router.state.location.state).toEqual({ wordsQuery: 'a' }));
     expect(box).toHaveValue('abcdef');
-    await waitFor(() => expect(router.state.location.search).toBe('?q=abcdef'), { timeout: 2000 });
+    await waitFor(() => expect(router.state.location.state).toEqual({ wordsQuery: 'abcdef' }), {
+      timeout: 2000,
+    });
     expect(box).toHaveValue('abcdef');
+    expect(router.state.location.search).toBe('');
   });
 
   it('offers Clear search when nothing matches, which empties and focuses the box', async () => {
