@@ -49,6 +49,47 @@ forms either one was typed with.
 | `hufal`      | Huf'al       | הֻפְעַל     |
 | `hitpael`    | Hitpa'el     | הִתְפַּעֵל  |
 
+## Built words
+
+The Build words screen shows verbs and nouns built by `src/domain/morphology/` from a root, a
+binyan and facts about the verb (`types.ts`, `conjugate.ts`). Rules for the built Hebrew:
+
+- A fact the engine has to guess is listed, and the learner can change it
+  (`src/features/build/FactNotice.tsx`).
+  The sound of ש (shin or sin) is such a fact. It is not part of the root: roots stay bare
+  letters.
+- Holam and shuruk are written with ו.
+- Kubbutz is written as shuruk (סוּפַּר). The binyan table above keeps the traditional names.
+- The futures of the אכל group take no ו (תֹּאכַל), except the "I" form (אוֹכַל).
+- Irregular verbs come from a short fixed list (`irregular.ts`), not from rules.
+- The formal -נָה forms are hidden by default (`src/features/build/ConjugationTable.tsx`).
+- Known limits are the ones the Help page lists (`src/features/help/helpContent.tsx`, "What the
+  rules do not cover").
+
+### Labels
+
+The label of a built word (`src/features/build/wordLabels.ts`, `WordStatus.tsx`) claims only
+this much:
+
+- **Built-in word**: the word is in Shoresh's own word list.
+- **Found on Pealim**: Pealim has the word, spelled the same way: a verb with the same root and
+  binyan, or a noun or adjective with the same root. For a verb this confirms the verb, not each
+  form in the table.
+- **Found on Pealim, spelled differently** (verbs only): Pealim has a verb with the same root
+  and binyan, but spells it another way, so some forms in the table may be wrong.
+- **Checking…**: a check is running.
+- **Possible word, not confirmed**: nothing has confirmed the word yet. A word that Pealim did
+  not return also gets **Not found on Pealim**. A word that was not found is never called wrong
+  or non-existent.
+
+### Proofreading file
+
+`tests/fixtures/conjugations.tsv` has one row per form. The owners proofread it (the last column
+is empty or `yes`), and `tests/node/conjugations.test.ts` holds the engine to it. Its forms were
+written from the project's research tables and standard grammar, not from the engine's output.
+Some were checked against Pealim, and no dictionary table is copied. To correct a form, fix the
+file first, then the engine.
+
 ## Rendering
 
 - The interface is English (LTR). Hebrew is rendered **only** through the `HebrewText`
@@ -64,9 +105,14 @@ forms either one was typed with.
 - Pealim may be **linked**, with the root's bare letters as the query:
   `https://www.pealim.com/search/?q=<root>` (for example
   `https://www.pealim.com/search/?q=כתב`). Following the link is the user's action.
-- A signed-in learner may look up a word they type. The app's API makes that one request
-  to Pealim, stores nothing from it on the server, and only the entries the learner picks
-  are saved, to their own list.
+- A signed-in learner may look up a word they type, or a built word they choose to check. The
+  app's API makes one request to Pealim for each search. A second spelling is tried only when
+  the first finds nothing (`src/features/build/useWordCheck.ts`,
+  `src/domain/morphology/pealimMatch.ts`). Nothing is sent without a tap. The API stores
+  nothing from it on the server, and only the entries the learner picks are saved, to their own
+  list. The results of a check are kept in memory only, until the page is left or the root or a
+  chosen detail changes. A found word is saved as Pealim spells it, with the source `Pealim`
+  (`src/features/build/BuildPage.tsx`, `onAdd`).
   A saved entry's Hebrew is kept exactly as Pealim gave it, niqqud included. Entries with
   the same letters and different niqqud are kept as separate words; a word without niqqud still matches
   (`src/data/importWords.ts`, `distinguishNiqqud`).

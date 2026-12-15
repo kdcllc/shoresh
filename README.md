@@ -24,6 +24,14 @@ words you know into short reading stories.
   shows when the card will come back, and a summary ends the session.
 - **Roots**: each root page lists your words with that root, the built-in root family when
   the root is in the seed list, and a link to search the root on Pealim.
+- **Build words**: open it from **Roots** or from a root's page. Type a root and see its verbs
+  (all seven binyanim; for a 4-letter root, pi'el, pu'al and hitpa'el), its nouns, and why
+  each form looks the way it does. It works offline. Built-in words are marked; any other word
+  is marked "Possible word, not confirmed" until it is found on Pealim. A signed-in learner can
+  check one word, or all words on the open tab, on Pealim, and add a word that is built-in or
+  found.
+- **Help**: short lessons on roots, binyanim, tenses, weak roots, noun patterns and what the
+  labels mean.
 - **Stories**: short Hebrew stories built from your own words, with English under each line
   and your learned words highlighted. The screen has three tabs: **Build**, **From AI chat**
   (copy a prompt for any AI chat and save the story you paste back) and **Saved**. On Build
@@ -48,8 +56,21 @@ as a JSON file, and **Import** to load it on another device or browser. Settings
 theme are not in the file.
 
 The first screen, before you sign in, explains what Shoresh does and what it keeps. Once you
-are in, **Settings → Open the guide** shows five short steps. **Settings → About** shows the
-version and a **Check for updates** button; a new release also takes over by itself.
+are in, **Settings → Open the guide** shows five short steps, and **Settings → Open Help** opens
+the lessons. **Settings → About** shows the version and a **Check for updates** button; a new
+release also takes over by itself.
+
+### Usage recording
+
+Shoresh uses Microsoft Clarity to see how it is used. Clarity records the pages that are
+opened, taps, pointer movement and scrolling, and details of your browser and device. All text
+on the screen is hidden. Clarity sends this to Microsoft, and it can set cookies. The addresses
+of pages and of tapped links are not hidden. They can contain a Hebrew root. The first screen
+and **Settings → Usage recording** say this too, with a link to the
+[Microsoft privacy statement](https://privacy.microsoft.com/privacystatement).
+
+The recording is always on in the published app, and there is no switch to turn it off. A copy
+you run locally on `localhost` records nothing.
 
 ## Run it locally
 
@@ -96,7 +117,8 @@ Open <https://shoresh.moedim.dev> and sign in once, and it works offline.
 - [docs/DEPLOY.md](docs/DEPLOY.md): how <https://shoresh.moedim.dev> is hosted on Azure
   Static Web Apps (Free plan) with its API, account storage and sign-in email, set up and
   deployed by Bicep and GitHub Actions, with costs, rollback and removal.
-- [docs/HEBREW.md](docs/HEBREW.md): how Hebrew is stored, searched and displayed.
+- [docs/HEBREW.md](docs/HEBREW.md): how Hebrew is stored, searched and displayed, and how
+  words are built.
 - [docs/DATA_MODEL.md](docs/DATA_MODEL.md): the on-device database, sync and account settings,
   and the export file.
 - [docs/IMPORT.md](docs/IMPORT.md): importing words with the Pealim lookup tab or from pasted
@@ -111,7 +133,9 @@ plans tasks and hands them to implementer and evaluator agents. See
 ## Credits
 
 - Root search links point to [Pealim](https://www.pealim.com/). Pealim is linked, not
-  copied: no Pealim content is included in this app. The lookup fetches from Pealim only when
-  a signed-in learner asks, and keeps only the entries they pick. Seed words, root families
-  and story frames are original.
+  copied: no Pealim content is included in this app. The lookup, and the check of a word
+  from Build words, fetch from Pealim only when a signed-in learner asks, and keep only the
+  entries they pick. The forms in Build words come from the app's own rules and its own short
+  list of irregular verbs; no conjugation table is copied. Seed words, root families and story
+  frames are original.
 - Hebrew text uses the Noto Sans Hebrew font (via Fontsource), bundled with the app.
