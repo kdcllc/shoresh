@@ -25,7 +25,7 @@ function statusText(status: SyncStatus): string {
     case 'failed':
       return `The last sync did not finish. It tries again by itself.${last}`;
     case 'signed-out':
-      return `You are signed out. Sign in again to sync.${last}`;
+      return last.trim(); // the Account section says the rest itself
     case 'idle':
       return status.lastSyncedAt !== undefined ? `Last synced ${when(status.lastSyncedAt)}.` : 'Not synced yet.';
   }
@@ -69,13 +69,23 @@ export function AccountSection() {
     }
   }
 
+  // Sync now and Delete my account need a live session; Sign out still works without one.
+  const ended = status.state === 'signed-out';
+
   return (
     <section className="card settings-card" aria-labelledby="settings-account">
       <h2 id="settings-account">Account</h2>
-      <p>
-        Signed in as <bdi>{account.email}</bdi>. Your words are kept on this device and in your account, and stay in step on
-        every device you sign in on.
-      </p>
+      {ended ? (
+        <p>
+          Your sign-in for <bdi>{account.email}</bdi> has ended. Your words stay on this device. Use Sign in again in the notice on
+          this page to sync.
+        </p>
+      ) : (
+        <p>
+          Signed in as <bdi>{account.email}</bdi>. Your words are kept on this device and in your account, and stay in step on
+          every device you sign in on.
+        </p>
+      )}
       <p className="sync-status" role="status">
         {status.state === 'idle' && status.lastSyncedAt !== undefined && <Icon name="check" size={18} />}
         <span>
@@ -87,15 +97,19 @@ export function AccountSection() {
         </span>
       </p>
       <div className="actions">
-        <button type="button" className="primary" onClick={() => void engine?.syncNow()}>
-          Sync now
-        </button>
+        {!ended && (
+          <button type="button" className="primary" onClick={() => void engine?.syncNow()}>
+            Sync now
+          </button>
+        )}
         <button type="button" onClick={() => setConfirming('sign-out')}>
           Sign out
         </button>
-        <button type="button" className="danger" onClick={() => setConfirming('delete')}>
-          Delete my account
-        </button>
+        {!ended && (
+          <button type="button" className="danger" onClick={() => setConfirming('delete')}>
+            Delete my account
+          </button>
+        )}
       </div>
       {error !== null && (
         <p ref={errorRef} className="error" role="alert">

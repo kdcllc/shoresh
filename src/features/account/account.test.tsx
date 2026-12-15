@@ -175,6 +175,15 @@ describe('the sign-in screen', () => {
     expect(await screen.findByRole('textbox', { name: 'Code' })).toBeInTheDocument();
   });
 
+  it('says the code was sent, not that it is being sent', async () => {
+    const fake = makeApi();
+    const user = userEvent.setup();
+    renderApp(fake);
+    await typeEmail(user, 'a@example.com');
+    const field = await screen.findByRole('textbox', { name: 'Code' });
+    expect(field.closest('form')).toHaveTextContent('Type the 6-digit code from the email we sent to a@example.com. It works for 10 minutes.');
+  });
+
   it('sends a new code on request, once for a double tap, and goes back to the email', async () => {
     const fake = makeApi();
     const user = userEvent.setup();
@@ -898,6 +907,51 @@ describe('Settings, Account', () => {
     fake.api.pull.mockClear();
     await user.click(screen.getByRole('button', { name: 'Sync now' }));
     await waitFor(() => expect(fake.api.pull).toHaveBeenCalled());
+  });
+
+  /** Settings on a linked device whose session then ends: the Account region and the user. */
+  async function endSession(fake: Fake) {
+    const user = await openSettings(fake);
+    const account = () => screen.getByRole('region', { name: 'Account' });
+    await waitFor(() => expect(within(account()).getByRole('status')).toHaveTextContent(/Last synced/));
+    fake.api.pull.mockImplementationOnce(signedOut);
+    await user.click(within(account()).getByRole('button', { name: 'Sync now' }));
+    await screen.findByRole('region', { name: 'You are signed out' });
+    return { user, account };
+  }
+
+  it('stops saying signed in once the session has ended, and offers only what can work', async () => {
+    const fake = makeApi();
+    const { user, account } = await endSession(fake);
+    const card = within(account());
+    await waitFor(() => expect(card.queryByText(/Signed in as/)).not.toBeInTheDocument());
+    expect(card.queryByText(/You are signed out/)).not.toBeInTheDocument();
+    const text = card.getByText(/Your sign-in for/);
+    expect(text).toHaveTextContent('Your sign-in for a@example.com has ended. Your words stay on this device.');
+    expect(text.querySelector('bdi')).toHaveTextContent('a@example.com');
+    expect(card.getByRole('status')).toHaveTextContent(/Last synced/);
+    expect(card.queryByRole('button', { name: 'Sync now' })).not.toBeInTheDocument();
+    expect(card.queryByRole('button', { name: 'Delete my account' })).not.toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
+
+    // Sign out still works, and the words stay.
+    await user.click(card.getByRole('button', { name: 'Sign out' }));
+    await user.click(within(await screen.findByRole('dialog', { name: 'Sign out?' })).getByRole('button', { name: 'Sign out' }));
+    expect(await screen.findByRole('heading', { name: 'Sign in to Shoresh' })).toBeInTheDocument();
+    expect(await loadAccount()).toBeNull();
+    expect(await db.words.count()).toBe(1);
+  });
+
+  it('shows Signed in as and all three buttons again after signing in again, with no reload', async () => {
+    const fake = makeApi();
+    const { user, account } = await endSession(fake);
+    await waitFor(() => expect(within(account()).queryByText(/Signed in as/)).not.toBeInTheDocument());
+    await user.click(within(screen.getByRole('region', { name: 'You are signed out' })).getByRole('button', { name: 'Sign in again' }));
+    await enterCode(user);
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'You are signed out' })).not.toBeInTheDocument());
+    const card = within(account());
+    expect(await card.findByText(/Signed in as/)).toBeInTheDocument();
+    for (const name of ['Sync now', 'Sign out', 'Delete my account']) expect(card.getByRole('button', { name })).toBeInTheDocument();
   });
 
   it('says the problem when syncing fails', async () => {

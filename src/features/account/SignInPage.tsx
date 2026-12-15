@@ -215,7 +215,7 @@ export function CodeForm({
   return (
     <form className="account-form" onSubmit={(e) => void onSubmit(e)} noValidate>
       <p>
-        Type the {CODE_LENGTH}-digit code from the email we send to <bdi>{email}</bdi>. It works for 10 minutes.
+        Type the {CODE_LENGTH}-digit code from the email we sent to <bdi>{email}</bdi>. It works for 10 minutes.
       </p>
       <div className="field">
         <label htmlFor={`${id}-code`}>Code</label>
