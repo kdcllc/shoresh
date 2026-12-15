@@ -1,11 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isBusy, setBusy, whenIdle } from './busy';
+import { isBusy, isBusyApart, setBusy, whenIdle } from './busy';
 
 afterEach(() => {
   for (const key of ['a', 'b']) setBusy(key, false);
 });
 
 describe('busy', () => {
+  it('asks whether anything is busy apart from one key', () => {
+    expect(isBusyApart('a')).toBe(false);
+    setBusy('a', true);
+    expect(isBusy()).toBe(true);
+    expect(isBusyApart('a')).toBe(false); // only itself
+    expect(isBusyApart('b')).toBe(true);
+    setBusy('b', true);
+    expect(isBusyApart('a')).toBe(true);
+    setBusy('b', false);
+    expect(isBusyApart('a')).toBe(false);
+  });
+
   it('tracks keys and is busy while any key is on', () => {
     expect(isBusy()).toBe(false);
     setBusy('a', true);

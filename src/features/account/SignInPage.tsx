@@ -132,12 +132,13 @@ export function CodeForm({
   resend(): Promise<void>;
   onOtherEmail?: () => void;
   autoSend?: boolean;
-  /** True on the sign-in screen: an update reload waits while the step is open. */
+  /** True on the sign-in screen: an update reload waits while the step is open. SyncNotice holds its own key. */
   holdUpdates?: boolean;
 }) {
   const id = useId();
-  // The sign-in screen's code step is open: an update waits until it ends. (The notice that
-  // SyncNotice shows decides where to sit by whether a screen is busy, so it does not count itself.)
+  // The sign-in screen's code step is open: an update waits until it ends. (The notice in
+  // SyncNotice holds updates under its own key instead: it must not count itself when it decides
+  // where to sit, so it does not pass holdUpdates.)
   useBusy('sign-in-code', holdUpdates);
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);

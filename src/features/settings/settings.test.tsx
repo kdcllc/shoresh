@@ -617,7 +617,7 @@ describe('Settings: About', () => {
         <UpdatedNotice />
       </ToastProvider>,
     );
-    expect(await screen.findByText(`Updated to version ${APP_VERSION}`)).toBeInTheDocument();
+    expect(await screen.findByText(`Updated to version ${APP_VERSION} (${APP_BUILD})`)).toBeInTheDocument();
     expect(window.sessionStorage.getItem(UPDATED_KEY)).toBeNull();
     unmount();
     render(

@@ -1,16 +1,19 @@
 // Shown on every screen while the session has ended: the app keeps working, and Sign in again
 // opens the code step for the same email without touching any data. One line and a button until
 // it is opened. It sits above the page, or after it when it appears during a form or a review, so
-// it never pushes what the learner is working on. The place is decided again on the next screen.
+// it never pushes what the learner is working on (its own open code step does not count as work). The place is decided again on the next screen.
 
 import { Fragment, useEffect, useId, useLayoutEffect, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useToast } from '../../components/Toast';
 import { useAccount, useSyncStatus } from '../../state/AccountState';
 import { useAppState } from '../../state/AppState';
-import { isBusy } from '../../state/busy';
+import { isBusyApart, setBusy } from '../../state/busy';
 import { CodeForm } from './SignInPage';
 import './account.css';
+
+/** The notice's own busy key: its open code step holds an update reload, but never moves the notice. */
+const NOTICE_KEY = 'sync-notice-code';
 
 /** Tells the learner once when a sync moved or renamed the learner they were in. */
 export function LearnerMovedToast() {
@@ -38,6 +41,12 @@ function Bar({ email }: { email: string }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
   const labelId = useId();
+
+  // While the code step is open an update reload waits. A layout effect, like the screens' own marks.
+  useLayoutEffect(() => {
+    setBusy(NOTICE_KEY, open);
+    return () => setBusy(NOTICE_KEY, false);
+  }, [open]);
 
   return (
     <section className="sync-notice" aria-labelledby={labelId}>
@@ -87,7 +96,7 @@ export function SyncNotice({ children }: { children: ReactNode }) {
   // mark themselves in layout effects too), and nothing has been painted yet.
   useLayoutEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- whether a screen is busy is known only after it has drawn
-    if (shown) setAfter(isBusy());
+    if (shown) setAfter(isBusyApart(NOTICE_KEY));
   }, [shown, pathname]);
 
   // Keyed, so a change of place moves the notice and keeps its state: an open code step stays open.

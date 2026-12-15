@@ -8,6 +8,7 @@ import { App } from '../../App';
 import { ApiError, type ApiClient } from '../../data/apiClient';
 import { addLearner, addWord, db } from '../../data/db';
 import type { AccountInfo, ApiErrorCode, SyncChange } from '../../domain/api';
+import { APP_BUILD, APP_VERSION, UPDATED_KEY } from '../../state/appUpdate';
 import { loadAccount, loadLink, saveLink, saveSignedIn } from '../../state/account';
 import { whenIdle } from '../../state/busy';
 import { messageForCode } from './SignInPage';
@@ -1156,5 +1157,102 @@ describe('an update waits for the sign-in code step', () => {
     await enterCode(user);
     await appShown();
     await waitFor(() => expect(idle).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('an update waits for the notice\'s code step', () => {
+  async function settleBusy() {
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+  }
+
+  /** A linked device on `path` whose session just ended. */
+  async function signedOutOn(path: string) {
+    const fake = makeApi();
+    await seedLinked(A);
+    let fail: () => void = () => undefined;
+    fake.api.pull.mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new ApiError(401, 'signed-out')))));
+    const view = renderApp(fake, path);
+    await waitFor(() => expect(fake.api.pull).toHaveBeenCalled());
+    await act(async () => fail());
+    const notice = await screen.findByRole('region', { name: 'You are signed out' });
+    return { fake, view, notice };
+  }
+
+  it('holds whenIdle while the step is open, never moves on one screen, and releases it at sign-in', async () => {
+    const { fake, notice } = await signedOutOn('/roots');
+    const heading = await screen.findByRole('heading', { name: 'Roots' });
+    const user = userEvent.setup();
+    const early = vi.fn();
+    whenIdle(early);
+    await settleBusy();
+    expect(early).toHaveBeenCalledTimes(1); // a closed notice holds nothing
+
+    await user.click(within(notice).getByRole('button', { name: 'Sign in again' }));
+    const code = await within(notice).findByRole('textbox', { name: 'Code' });
+    await waitFor(() => expect(fake.api.requestCode).toHaveBeenCalledTimes(1));
+    const idle = vi.fn();
+    whenIdle(idle);
+    await user.type(code, '12');
+    await settleBusy();
+    expect(idle).not.toHaveBeenCalled();
+    // Still above the page: its own hold does not move it.
+    const same = screen.getByRole('region', { name: 'You are signed out' });
+    expect(same).toBe(notice);
+    expect(heading.compareDocumentPosition(same) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+
+    // A new screen places it by that screen alone: above it, with the digits kept.
+    await user.click(screen.getByRole('link', { name: 'Words' }));
+    const words = await screen.findByRole('heading', { level: 1, name: 'Words' });
+    const moved = screen.getByRole('region', { name: 'You are signed out' });
+    expect(words.compareDocumentPosition(moved) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(within(moved).getByRole('textbox', { name: 'Code' })).toHaveValue('12');
+    expect(idle).not.toHaveBeenCalled();
+
+    const field = within(moved).getByRole('textbox', { name: 'Code' });
+    await user.clear(field);
+    await user.type(field, CODE);
+    await user.click(within(moved).getByRole('button', { name: 'Sign in' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'You are signed out' })).not.toBeInTheDocument());
+    await waitFor(() => expect(idle).toHaveBeenCalledTimes(1));
+  });
+
+  it('releases the hold when the notice goes away with the code step open', async () => {
+    const { view } = await signedOutOn('/roots');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Sign in again' }));
+    await screen.findByRole('textbox', { name: 'Code' });
+    const idle = vi.fn();
+    whenIdle(idle);
+    await settleBusy();
+    expect(idle).not.toHaveBeenCalled();
+    view.unmount();
+    await settleBusy();
+    expect(idle).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the update message', () => {
+  const text = `Updated to version ${APP_VERSION} (${APP_BUILD})`;
+
+  afterEach(() => window.sessionStorage.removeItem(UPDATED_KEY));
+
+  it('shows once, with its build, on the sign-in screen, in the page\'s one toast region', async () => {
+    window.sessionStorage.setItem(UPDATED_KEY, '1');
+    const { container } = renderApp(makeApi());
+    await screen.findByRole('heading', { name: 'Sign in to Shoresh' });
+    expect(await screen.findAllByText(text)).toHaveLength(1);
+    expect(container.querySelectorAll('.toast-region')).toHaveLength(1);
+  });
+
+  it('shows once, with its build, on a linked device', async () => {
+    await seedLinked(A);
+    window.sessionStorage.setItem(UPDATED_KEY, '1');
+    const { container } = renderApp(makeApi());
+    await appShown();
+    expect(await screen.findAllByText(text)).toHaveLength(1);
+    expect(container.querySelectorAll('.toast-region')).toHaveLength(1);
   });
 });

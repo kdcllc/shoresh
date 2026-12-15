@@ -22,6 +22,7 @@ import { ReviewPage } from './features/review/ReviewPage';
 import { RootPage } from './features/roots/RootPage';
 import { RootsPage } from './features/roots/RootsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
+import { UpdatedNotice } from './features/settings/AboutSection';
 import { StoriesPage } from './features/stories/StoriesPage';
 import { GuideAutoOpen, GuidePage } from './features/welcome/GuidePage';
 import { WordDetailPage } from './features/words/WordDetailPage';
@@ -219,16 +220,25 @@ export function App({ router = 'browser', initialPath = '/', account, api = defa
   );
   const app = (
     <AppStateProvider>
-      <ToastProvider>
-        <RouterProvider router={dataRouter} />
-      </ToastProvider>
+      <RouterProvider router={dataRouter} />
     </AppStateProvider>
   );
-  if (mode === 'off') return app;
+  // The one toast region sits above the gate, so a message shows on the sign-in and first-sync screens too.
+  if (mode === 'off') {
+    return (
+      <ToastProvider>
+        <UpdatedNotice />
+        {app}
+      </ToastProvider>
+    );
+  }
   // The router is created above the gate, so the address first opened is shown after sign-in.
   return (
-    <AccountProvider api={api}>
-      <Gate>{app}</Gate>
-    </AccountProvider>
+    <ToastProvider>
+      <UpdatedNotice />
+      <AccountProvider api={api}>
+        <Gate>{app}</Gate>
+      </AccountProvider>
+    </ToastProvider>
   );
 }

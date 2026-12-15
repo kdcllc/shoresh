@@ -35,6 +35,12 @@ export function isBusy(): boolean {
   return keys.size > 0;
 }
 
+/** True when a key other than `key` is on: the question a screen asks about the rest of the app. */
+export function isBusyApart(key: string): boolean {
+  for (const other of keys) if (other !== key) return true;
+  return false;
+}
+
 /**
  * Runs `callback` (asynchronously) at once when nothing is busy, otherwise once when the
  * last key clears. The returned function cancels it.

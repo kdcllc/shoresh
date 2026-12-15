@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useToast } from '../../components/Toast';
-import { appUpdater, consumeUpdated, APP_VERSION, VERSION_TEXT, type CheckResult } from '../../state/appUpdate';
+import { appUpdater, consumeUpdated, APP_BUILD, APP_VERSION, VERSION_TEXT, type CheckResult } from '../../state/appUpdate';
 
 const RESULT_TEXT: Record<CheckResult, string> = {
   latest: 'You have the latest version.',
@@ -53,7 +53,7 @@ export function AboutSection() {
 export function UpdatedNotice() {
   const toast = useToast();
   useEffect(() => {
-    if (consumeUpdated()) toast.show(`Updated to version ${APP_VERSION}`);
+    if (consumeUpdated()) toast.show(`Updated to version ${APP_VERSION} (${APP_BUILD})`);
   }, [toast]);
   return null;
 }
