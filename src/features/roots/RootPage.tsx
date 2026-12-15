@@ -41,7 +41,8 @@ interface Loaded {
 }
 
 /** The `WordInput` for adding a seed word to the learner's words, without empty fields. */
-function seedInput(word: SeedWord, root: string): WordInput {
+// eslint-disable-next-line react-refresh/only-export-components
+export function seedInput(word: SeedWord, root: string): WordInput {
   const input: WordInput = {
     hebrew: word.hebrew,
     transliteration: word.transliteration,
@@ -201,6 +202,12 @@ export function RootPage() {
         <span id="pealim-new-tab" className="visually-hidden">
           Opens in a new tab
         </span>
+      </p>
+
+      <p>
+        <Link to={`/build?root=${encodeURIComponent(root)}`} className="button">
+          Build verbs and nouns
+        </Link>
       </p>
 
       <section aria-labelledby="your-words-heading">

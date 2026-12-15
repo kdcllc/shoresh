@@ -1,0 +1,195 @@
+/* The "Build words" screen. Logical properties only (docs/HEBREW.md, "Rendering"). */
+
+.build-page .check-bar,
+.build-page .check-row,
+.build-page .status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-block: var(--space-3);
+}
+
+.build-page .check-bar > p {
+  margin: 0;
+}
+
+.build-page .fact-notice {
+  margin-block: var(--space-3);
+  padding: var(--space-3);
+}
+
+.build-page .fact-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+.build-page .fact-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.build-page .fact-control select,
+.build-page .binyan-pick select,
+.build-page .tab,
+.build-page .form-button,
+.build-page .word-status {
+  scroll-margin-block-end: 6rem;
+}
+
+.build-page .form-list,
+.build-page .noun-items,
+.build-page .not-built,
+.build-page .rule-notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.build-page .form-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(9rem, 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.build-page .form-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.build-page .form-who {
+  color: var(--muted);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.build-page .form-button {
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.build-page .form-button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.build-page .form-notes {
+  margin-block: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  overflow-wrap: anywhere;
+  scroll-margin-block: 0.5rem;
+}
+
+.build-page .noun-items {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.build-page .noun-item {
+  padding: var(--space-3);
+  min-inline-size: 0;
+}
+
+.build-page .noun-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+}
+
+.build-page .noun-hebrew {
+  font-size: 1.5rem;
+}
+
+.build-page .word-status {
+  margin-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.build-page .status-line {
+  margin-block: var(--space-1);
+}
+
+.build-page .not-built li {
+  margin-block: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.build-page .binyan-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(10rem, 100%), 1fr));
+  gap: var(--space-2);
+  list-style: none;
+  margin-block: var(--space-3);
+  padding: 0;
+}
+
+.build-page .binyan-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  inline-size: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  scroll-margin-block-end: 6rem;
+}
+
+.build-page .binyan-button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.build-page .binyan-name {
+  font-weight: 600;
+}
+
+.build-page .binyan-hebrew {
+  font-size: 1.5rem;
+}
+
+.build-page .binyan-label,
+.build-page .binyan-english {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.build-page .open-verb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-3);
+  margin-block: var(--space-3) 0;
+}
+
+.build-page .open-verb-hebrew {
+  font-size: 2rem;
+}
+
+.build-page .fact-summary {
+  inline-size: 100%;
+  text-align: start;
+  overflow-wrap: anywhere;
+  scroll-margin-block-end: 6rem;
+}
+
+.build-page .form-button {
+  font-size: 1.5rem;
+}
+
+.build-page .form-notes:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.build-page .form-notes {
+  grid-column: 1 / -1;
+}

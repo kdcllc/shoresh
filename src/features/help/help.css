@@ -1,0 +1,73 @@
+/* The Help page. Logical properties only (docs/HEBREW.md, "Rendering"); colours from src/styles.css. */
+
+.help-page > p {
+  margin-block-start: 0;
+}
+
+.help-contents ol {
+  display: grid;
+  gap: var(--space-1);
+  margin-block: 0 var(--space-4);
+  padding-inline-start: 2.5rem;
+}
+
+.help-lesson {
+  margin-block-start: var(--space-5);
+}
+
+.help-lesson h2,
+.help-lesson h3 {
+  scroll-margin-block: 5rem 6rem;
+}
+
+.help-lesson h2 {
+  margin-block: 0 var(--space-2);
+}
+
+.help-part,
+.help-item {
+  margin-block-end: var(--space-3);
+}
+
+.help-part h3 {
+  margin-block: 0 var(--space-2);
+  font-size: 1.05rem;
+}
+
+.help-part p,
+.help-item p {
+  margin-block: 0 var(--space-2);
+}
+
+.help-forms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-block: 0 var(--space-2);
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.help-forms .he {
+  font-size: 1.5rem;
+}
+
+.help-who {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.help-labels {
+  display: grid;
+  gap: var(--space-2);
+  margin-block: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.help-list {
+  margin-block: 0;
+  padding-inline-start: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}

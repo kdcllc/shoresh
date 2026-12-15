@@ -19,6 +19,8 @@ import { usePageTitle } from './components/usePageTitle';
 import { SignInPage } from './features/account/SignInPage';
 import { LearnerMovedToast, SyncNotice } from './features/account/SyncNotice';
 import { ReviewPage } from './features/review/ReviewPage';
+import { BuildPage } from './features/build/BuildPage';
+import { HelpPage } from './features/help/HelpPage';
 import { RootPage } from './features/roots/RootPage';
 import { RootsPage } from './features/roots/RootsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
@@ -78,8 +80,10 @@ function buildRoutes(): RouteObject[] {
         page('/review', 'Review', <ReviewPage />),
         page('/roots', 'Roots', <RootsPage />),
         page('/roots/:root', 'Root', <RootPage />),
+        page('/build', 'Build words', <BuildPage />),
         page('/stories', 'Stories', <StoriesPage />),
         page('/guide', 'Guide', <GuidePage />),
+        page('/help', 'Help', <HelpPage />),
         page('/settings', 'Settings', <SettingsPage />),
         page('*', 'Page not found', <NotFound />),
       ],
