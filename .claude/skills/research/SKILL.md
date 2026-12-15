@@ -43,7 +43,7 @@ path `_memory/research/<topic>.md`; add the new id to the brief's `memory:` list
 ## Phase 3 — High-level plan
 
 Collaborative planning with the user (use Plan Mode if available): approach options with
-tradeoffs, chosen direction, affected layers (Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder) → Seed data (src/domain/seed: original root families and words) → Data (src/data: Dexie schema, repositories, export/import) → UI (src/features + src/components: vocabulary, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/)).
+tradeoffs, chosen direction, affected layers (Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder, import parsing, shared API types) → Seed data (src/domain/seed: original root families and words) → API (api/src/lib, then api/src/functions: sign-in, account, sync, Pealim lookup) → Data (src/data: Dexie schema, repositories, export/import, API client, sync store) → State (src/state: account, sync engine, app update, theme) → UI (src/features + src/components: welcome, account, words, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/)).
 
 ## Phase 4 — Low-level tasks
 

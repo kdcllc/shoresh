@@ -41,7 +41,7 @@ Rewrite `_memory/work/goals/[goal]/progress.md` from `templates/progress.md` per
 
 ## Phase 1 — Alignment (no files)
 
-Ask 5–20 MCQs: problem, layer (Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder) → Seed data (src/domain/seed: original root families and words) → Data (src/data: Dexie schema, repositories, export/import) → UI (src/features + src/components: vocabulary, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/)), surfaces, auth, errors, interface,
+Ask 5–20 MCQs: problem, layer (Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder, import parsing, shared API types) → Seed data (src/domain/seed: original root families and words) → API (api/src/lib, then api/src/functions: sign-in, account, sync, Pealim lookup) → Data (src/data: Dexie schema, repositories, export/import, API client, sync store) → State (src/state: account, sync engine, app update, theme) → UI (src/features + src/components: welcome, account, words, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/)), surfaces, auth, errors, interface,
 patterns, priority; Phase 6 default **no** (yes when user-facing docs change), Phase 7 default yes. "My
 Understanding" + **wait for explicit confirmation** before Phase 2. Record Phase 6/7, `ladder:` (default `escalate`), `qa:` in
 `goal.md` `phases:`.
@@ -60,7 +60,7 @@ once `_memory/work/goals/<goal>/` exists.
 Create `_memory/work/goals/[goal-name]/` containing:
 - `goal.md` from `templates/goal.md` (Phase 1 Q&A + `phases:` block)
 - One `NN-task-name.md` per task from `templates/task.md`, in dependency order along
-  Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder) → Seed data (src/domain/seed: original root families and words) → Data (src/data: Dexie schema, repositories, export/import) → UI (src/features + src/components: vocabulary, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/), then a final test task.
+  Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder, import parsing, shared API types) → Seed data (src/domain/seed: original root families and words) → API (api/src/lib, then api/src/functions: sign-in, account, sync, Pealim lookup) → Data (src/data: Dexie schema, repositories, export/import, API client, sync store) → State (src/state: account, sync engine, app update, theme) → UI (src/features + src/components: welcome, account, words, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/), then a final test task.
 
 Every task file carries the ownership contract (see
 `templates/task.md`), `## Acceptance Criteria` (criterion +
@@ -75,10 +75,11 @@ Decision gate: multiple approaches → present tradeoffs and **wait**.
 
 | Layer touched | Skills | Rule files to cite |
 |---------------|--------|---------------------|
-| Domain (`src/domain/**`) | test-ladder | docs/HEBREW.md |
+| Domain (`src/domain/**`) | test-ladder, vitest, typescript-advanced-types (complex types only) | docs/HEBREW.md; docs/IMPORT.md for import and Pealim parsing |
 | Seed data (`src/domain/seed/**`) | test-ladder | docs/HEBREW.md |
-| Data (`src/data/**`) | test-ladder | docs/DATA_MODEL.md |
-| UI (`src/features/**`, `src/components/**`, `src/App.tsx`, `src/styles.css`) | test-ladder | docs/HEBREW.md |
+| API (`api/src/**`) | test-ladder, vitest | docs/DATA_MODEL.md; docs/IMPORT.md for the lookup; docs/DEPLOY.md for settings |
+| Data and state (`src/data/**`, `src/state/**`) | test-ladder, vitest | docs/DATA_MODEL.md |
+| UI (`src/features/**`, `src/components/**`, `src/App.tsx`, `src/styles.css`) | test-ladder, vitest, vercel-react-best-practices, ui-ux-pro-max (design), web-design-guidelines (review) | docs/HEBREW.md |
 | PWA / infra / CI (`vite.config.ts`, `public/**`, `infra/**`, `.github/workflows/**`) | test-ladder | docs/DEPLOY.md |
 
 ## Phase 3 — Goal evaluation (loop until PASS)
@@ -137,20 +138,19 @@ Read `.claude/skills/align-docs/SKILL.md` and execute. Docs-only — never code;
 
 Read `.claude/skills/ship-pr/SKILL.md`: draft PR, **wait for approval**, push if needed; report URL. Skip on default branch (say so) or user decline.
 
-## Orchestration log (append-only spawn ledger)
+## Orchestration log (append-only)
 
 `_memory/work/goals/[goal]/orchestration-log.md` ONLY via `_kit/log-spawn.sh` (Win:
-`_kit\log-spawn.cmd`; Git for Windows — ORCHESTRATION.md). **Before** spawn: full package at
-`_memory/work/goals/[goal]/spawns/NN-context.md` (NN = next free number), then `_kit/log-spawn.sh spawn --goal [goal] --agent [agent] --phase "…" --model-requested [id] --context [that file] [--writes --why --expect]` (measures `context_chars`).
-**After**: verbatim report at `spawns/NN-report.md`, then `_kit/log-spawn.sh outcome --goal [goal] --spawn NN --report [that file] --verdict "…" --model-reported "…"` (`model_check`,
-`report_chars`, `io_est_tokens`, `work_est_tokens`; `n/a` → flag evaluator). Roles
+`_kit\log-spawn.cmd`; Git for Windows — ORCHESTRATION.md). **Before** spawn: package at
+`_memory/work/goals/[goal]/spawns/NN-context.md` (NN = next free), then `_kit/log-spawn.sh spawn --goal [goal] --agent [agent] --phase "…" --model-requested [id] --context [that file] [--writes --why --expect]` (measures `context_chars`).
+**After**: verbatim report at `spawns/NN-report.md`, then `_kit/log-spawn.sh outcome --goal [goal] --spawn NN --report [that file] --verdict "…" --model-reported "…"` (`model_check`, `report_chars`, `*_est_tokens`; `n/a` → flag evaluator). Roles
 (`evaluator`, `qa-evaluator`, `diagnostician`): re-spawn once on `MISMATCH`; second → escalate.
 Workers: log+continue. `unverified`: log only. Phase/ladder (**rung name**)/guard trips/skips: `_kit/log-spawn.sh note --goal [goal] --text "…"`.
-No placeholder lines ("TBD"). Append-only — rejections/respawns are new entries.
+No placeholder lines ("TBD"). Append-only; rejections/respawns are new entries.
 
 ## Context packages
 
-Every launch (= the `spawns/NN-context.md` file) uses this structure:
+Each launch (`spawns/NN-context.md`) uses:
 
 ```
 You are the [subagent-name] subagent. Read: .claude/agents/[subagent-name].md
@@ -173,7 +173,13 @@ CURRENT_DATETIME: [literal ISO timestamp — never guess dates]
 [the task's `writes` block copied verbatim — the ONLY paths this subagent may create or modify]
 
 ## Model
-requested: [resolved ID from the model map for this agent's tier] · tier: [fast|light|frontier] · rotation: [cycle N or n/a]
+requested: [model-map ID for this agent's tier] · tier: [fast|light|frontier] · rotation: [cycle N or n/a]
+
+## Budget
+[per .claude/skills/dispatch-budget/SKILL.md]
+
+## Context contract
+[cap, path:line refs, ≤ 2 KB return]
 
 ## Rules
 [must-do / must-not-do constraints for this task]
@@ -184,7 +190,7 @@ requested: [resolved ID from the model map for this agent's tier] · tier: [fast
 
 ## Report integrity
 
-Verbatim report at `spawns/NN-report.md` — never edit; log references it. Paraphrase only in summary. Repository safety: ORCHESTRATION.md § Repository safety (backup; post-spawn HEAD/config/fence check).
+Never edit `spawns/NN-report.md`; log references it. Paraphrase only in summary. ORCHESTRATION.md § Repository safety (backup; post-spawn HEAD/config/fence check).
 
 ## Escalation format
 

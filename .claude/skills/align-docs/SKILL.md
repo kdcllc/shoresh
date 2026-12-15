@@ -35,10 +35,11 @@ files. Kit-owned files listed in `orchestration-kit.manifest.json` (the emitted
 overwrites them, and the autonomous loop treats them as protected paths. Fix a stale
 claim there in the kit's source instead.
 
-- `README.md` — what the app does, how to run it, how to deploy
-- `docs/HEBREW.md` — Hebrew text rules (`src/domain/hebrew*`, roots, stories)
-- `docs/DATA_MODEL.md` — `src/data/**` and export format
-- `docs/DEPLOY.md` — `infra/**`, `.github/workflows/**`, `public/staticwebapp.config.json`
+- `README.md` — what the app does, how to run it (app and API), how to deploy
+- `docs/HEBREW.md` — Hebrew text rules (`src/domain/hebrew*`, roots, stories) and dictionary content limits
+- `docs/DATA_MODEL.md` — `src/data/**`, `src/state/syncEngine.ts`, `api/src/lib/items.ts` and export format
+- `docs/IMPORT.md` — `src/domain/importParse.ts`, `src/domain/pealim.ts`, `src/data/importWords.ts`, `api/src/functions/pealim.ts`, `scripts/pealim-words.ts`
+- `docs/DEPLOY.md` — `infra/**`, `.github/workflows/**`, `public/staticwebapp.config.json`, API settings
 
 ## Subagents
 

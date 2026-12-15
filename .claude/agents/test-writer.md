@@ -19,7 +19,7 @@ test is a failed task.
 - **Assert outcomes.** A test must fail if the behavior regresses. Asserting "no
   exception was raised" or mocking the unit under test itself are auto-fails.
 - **Mock all external services.** No test may hit the network or a live service.
-IndexedDB is faked with `fake-indexeddb` (loaded in `tests/setup.ts`); there are no network calls in the MVP, so any `fetch` in a test is a defect. Use `@testing-library/react` + `user-event` for UI tests in jsdom.
+No test touches the network. IndexedDB is faked with `fake-indexeddb` (loaded in `tests/setup.ts`). Client tests mock `src/data/apiClient` or stub `fetch`; multi-device sync tests use `tests/helpers/fakeServer.ts`. API tests start with `// @vitest-environment node` and inject `Deps` (`api/src/lib/ports.ts`) with `MemoryStore`, a fake mailer, a fixed clock and a fake `fetch`; `@azure/communication-email` is mocked with `vi.mock`. Never call Pealim, Azure Storage or email for real. Use `@testing-library/react` + `user-event` for UI tests in jsdom.
 - **Follow the project's test conventions.** Read existing tests first and match their
   structure, naming, and fixture usage. Test framework(s): Vitest (jsdom) + Testing Library + fake-indexeddb.
 - **Use the file-read tool.** Where your harness has a file-read tool, read files with it rather than `cat`/`head`/`sed` through the shell (running a criterion's or test's command is still fine); at least one harness loads path-scoped rules only on file-read tool reads.

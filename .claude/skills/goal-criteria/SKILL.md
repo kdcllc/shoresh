@@ -23,7 +23,7 @@ activities ("implement module X"). Each is verifiable by an evaluator without as
 
 ## 3. Task Decomposition
 
-- Tasks follow the project's layer order (Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder) → Seed data (src/domain/seed: original root families and words) → Data (src/data: Dexie schema, repositories, export/import) → UI (src/features + src/components: vocabulary, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/)) and declare dependencies.
+- Tasks follow the project's layer order (Domain (src/domain: Hebrew normalization, roots, spaced repetition, story builder, import parsing, shared API types) → Seed data (src/domain/seed: original root families and words) → API (api/src/lib, then api/src/functions: sign-in, account, sync, Pealim lookup) → Data (src/data: Dexie schema, repositories, export/import, API client, sync store) → State (src/state: account, sync engine, app update, theme) → UI (src/features + src/components: welcome, account, words, review, roots, stories, settings) → PWA, infra and CI (vite.config.ts, public/, infra/, .github/workflows/)) and declare dependencies.
 - Each task is completable by a fresh-context subagent from its file alone: exhaustive
   requirements, explicit files-to-read, explicit constraints, a targeted test command.
 - A dedicated test task exists and covers every implementation task's output.

@@ -1,4 +1,9 @@
 {
+  "availableModels": [
+    "opus",
+    "sonnet",
+    "haiku"
+  ],
   "env": {
     "CLAUDE_CODE_MAX_SUBAGENT_SPAWN_DEPTH": "3"
   },
