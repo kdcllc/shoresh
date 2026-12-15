@@ -1,6 +1,7 @@
 // Settings: theme, niqqud display, learner profiles, and JSON export/import of a learner's words.
 
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
 import { exportLearner, importLearner } from '../../data/exportImport';
 import type { Learner } from '../../domain/types';
@@ -418,6 +419,16 @@ export function SettingsPage() {
           />
         </div>
         <MessageLine message={dataMessage} />
+      </section>
+
+      <section className="card settings-card" aria-labelledby="settings-guide">
+        <h2 id="settings-guide">Guide</h2>
+        <p>Five short steps on adding words, review, roots, stories and using Shoresh offline.</p>
+        <div className="actions">
+          <Link to="/guide" className="button">
+            Open the guide
+          </Link>
+        </div>
       </section>
 
       <AccountSection />

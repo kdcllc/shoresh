@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -23,6 +23,7 @@ import { RootPage } from './features/roots/RootPage';
 import { RootsPage } from './features/roots/RootsPage';
 import { SettingsPage } from './features/settings/SettingsPage';
 import { StoriesPage } from './features/stories/StoriesPage';
+import { GuideAutoOpen, GuidePage } from './features/welcome/GuidePage';
 import { WordDetailPage } from './features/words/WordDetailPage';
 import { ImportPage } from './features/words/ImportPage';
 import { WordForm } from './features/words/WordForm';
@@ -77,6 +78,7 @@ function buildRoutes(): RouteObject[] {
         page('/roots', 'Roots', <RootsPage />),
         page('/roots/:root', 'Root', <RootPage />),
         page('/stories', 'Stories', <StoriesPage />),
+        page('/guide', 'Guide', <GuidePage />),
         page('/settings', 'Settings', <SettingsPage />),
         page('*', 'Page not found', <NotFound />),
       ],
@@ -149,10 +151,14 @@ function useRestoreScrollOnBack(mainRef: RefObject<HTMLElement | null>) {
   }, [location.key, navType, mainRef]);
 }
 
+/** True after this visit went through a first sync: the one time the guide may open by itself. */
+const FirstSignInContext = createContext(false);
+
 /** The frame around every page; exported so tests can mount it with their own routes. */
 export function Layout() {
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
+  const firstSignIn = useContext(FirstSignInContext);
   const lastPath = useRef(pathname);
 
   // Move focus to the page when the pathname changes (not on first load or query changes).
@@ -177,6 +183,7 @@ export function Layout() {
         Skip to content
       </a>
       <Nav />
+      <GuideAutoOpen fresh={firstSignIn} />
       <main id="main" className="app-main" tabIndex={-1} ref={mainRef}>
         <RouteTitle />
         <LearnerMovedToast />
@@ -192,7 +199,14 @@ export function Layout() {
 /** Shows the sign-in screen in place of the app until the account is ready. */
 function Gate({ children }: { children: ReactNode }) {
   const { gate } = useAccount();
-  return gate.kind === 'ready' ? <>{children}</> : <SignInPage />;
+  // A first sync on this visit means the learner just signed in here; a device opened again later never has one.
+  const [firstSignIn, setFirstSignIn] = useState(false);
+  if (gate.kind === 'first-sync' && !firstSignIn) setFirstSignIn(true);
+  return gate.kind === 'ready' ? (
+    <FirstSignInContext.Provider value={firstSignIn}>{children}</FirstSignInContext.Provider>
+  ) : (
+    <SignInPage />
+  );
 }
 
 export function App({ router = 'browser', initialPath = '/', account, api = defaultApi }: AppProps = {}) {

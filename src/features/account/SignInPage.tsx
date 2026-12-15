@@ -7,6 +7,7 @@ import { usePageTitle } from '../../components/usePageTitle';
 import { ApiError } from '../../data/apiClient';
 import { CODE_LENGTH, type ApiErrorCode } from '../../domain/api';
 import { saveCopies, useAccount, type Failure, type SignInResult } from '../../state/AccountState';
+import { WelcomeDetails, WelcomeIntro } from '../welcome/Welcome';
 import './account.css';
 
 type Context = 'email' | 'code' | 'sync' | 'delete';
@@ -317,6 +318,7 @@ function SignInSteps({ lock, deleted, arrived }: { lock: { email: string; accoun
           Your sign-in ended before your words were all in step. Sign in again as <bdi>{lock.email}</bdi> to finish.
         </p>
       )}
+      {lock === null && step === 'email' && <WelcomeIntro />}
       {holdsWords && (
         <div className="account-safe">
           <p>Your words are safe on this device. They stay here whether or not you sign in.</p>
@@ -327,7 +329,7 @@ function SignInSteps({ lock, deleted, arrived }: { lock: { email: string; accoun
       )}
       {step === 'email' ? (
         <form className="account-form" onSubmit={(e) => void onEmail(e)} noValidate>
-          <p>Shoresh keeps your words in step on every device. We email you a code; there is no password.</p>
+          <p>Sign in to keep the same words on every device. We email you a code; there is no password.</p>
           <div className="field">
             <label htmlFor="sign-in-email">Email</label>
             <input
@@ -374,6 +376,7 @@ function SignInSteps({ lock, deleted, arrived }: { lock: { email: string; accoun
             : {})}
         />
       )}
+      {lock === null && step === 'email' && <WelcomeDetails />}
     </>
   );
 }

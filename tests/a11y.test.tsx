@@ -167,6 +167,15 @@ const ROUTES: Route[] = [
     hebrew: () => false,
   },
   {
+    name: '/guide',
+    pattern: '/guide',
+    path: () => '/guide',
+    ready: async () => {
+      await screen.findByRole('heading', { level: 2, name: 'Install the app and use it offline' });
+    },
+    hebrew: () => true,
+  },
+  {
     name: '/settings',
     pattern: '/settings',
     path: () => '/settings',

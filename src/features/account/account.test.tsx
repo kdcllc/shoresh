@@ -1006,3 +1006,107 @@ describe('Settings, Account', () => {
     expect(await screen.findByRole('heading', { name: 'Sign in to Shoresh' })).toBeInTheDocument();
   });
 });
+
+describe('the welcome on the sign-in screen', () => {
+  it('says what Shoresh is, what is kept and that the account can be deleted, and still signs in', async () => {
+    const fake = makeApi();
+    const user = userEvent.setup();
+    renderApp(fake);
+
+    expect(await screen.findByRole('heading', { name: 'Sign in to Shoresh' })).toBeInTheDocument();
+    expect(screen.getByText(/Shoresh helps you learn Hebrew words and remember them/)).toBeInTheDocument();
+    const does = screen.getByRole('region', { name: 'What Shoresh does' });
+    expect(within(does).getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getByRole('region', { name: 'What the account is for' })).toHaveTextContent('stay the same on your phone and your computer');
+    expect(screen.getByRole('region', { name: 'What the account is for' })).toHaveTextContent('You need an email address only: we email you a code, and there is no password.');
+    const kept = screen.getByRole('region', { name: 'What we keep' });
+    expect(kept).toHaveTextContent('your email address, your learner names, your words, your reviews and your stories');
+    expect(kept).toHaveTextContent('scrambled form of your email address and of your network address');
+    expect(kept).toHaveTextContent('delete your account in Settings');
+
+    // The email field comes before the long text.
+    const field = screen.getByRole('textbox', { name: 'Email' });
+    expect(field.compareDocumentPosition(does) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await typeEmail(user, 'a@example.com');
+    expect(await screen.findByRole('textbox', { name: 'Code' })).toBeInTheDocument();
+    // The code step does not repeat the welcome.
+    expect(screen.queryByRole('region', { name: 'What we keep' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Shoresh helps you learn Hebrew words and remember them/)).not.toBeInTheDocument();
+  });
+
+  it('does not show the welcome on the Sign in again step', async () => {
+    const fake = makeApi();
+    await seedLinked(A, SEFER, 'book', false);
+    await db.settings.put({ key: 'firstSyncOwner', value: { accountId: A.accountId, email: A.email } });
+    await db.settings.delete('link');
+    await saveSignedIn(A);
+    fake.api.pull.mockImplementation(signedOut);
+    renderApp(fake);
+    await userEvent.click(await screen.findByRole('button', { name: 'Sign in again' }));
+    await screen.findByRole('textbox', { name: 'Code' });
+    expect(screen.queryByRole('region', { name: 'What we keep' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the guide after a first sign-in', () => {
+  /** Lets the opener finish its reads and any navigation, so an absence is not checked too early. */
+  const settle = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 150)); });
+
+  async function signInNew(fake: Fake, user: ReturnType<typeof userEvent.setup>) {
+    renderApp(fake);
+    await typeEmail(user, 'a@example.com');
+    await enterCode(user);
+  }
+
+  it('opens once for a learner with no words, and remembers it on the device', async () => {
+    const fake = makeApi();
+    const user = userEvent.setup();
+    await signInNew(fake, user);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Guide' })).toBeInTheDocument();
+    expect(document.title).toBe('Guide · Shoresh');
+    expect((await db.settings.get('guideSeen'))?.value).toBe(true);
+
+    // Leaving it and coming back to Words does not open it again.
+    await user.click(within(screen.getByRole('navigation', { name: 'Main' })).getByRole('link', { name: 'Words' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Words' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open the guide' })).toHaveAttribute('href', '/guide');
+  });
+
+  it('does not open when the account brings words', async () => {
+    const fake = makeApi();
+    fake.server.rows = [learnerChange('l-dana', 'Dana'), wordChange('w1', 'l-dana', SEFER, 'book')];
+    const user = userEvent.setup();
+    await signInNew(fake, user);
+    await appShown();
+    await settle();
+    await screen.findByRole('heading', { level: 1, name: 'Words' });
+    expect(screen.queryByRole('heading', { level: 1, name: 'Guide' })).not.toBeInTheDocument();
+    expect(await db.settings.get('guideSeen')).toBeUndefined();
+  });
+
+  it('does not open a second time on a device that has seen it', async () => {
+    await db.settings.put({ key: 'guideSeen', value: true });
+    const fake = makeApi();
+    const user = userEvent.setup();
+    await signInNew(fake, user);
+    await appShown();
+    await settle();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Words' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Guide' })).not.toBeInTheDocument();
+  });
+
+  it('never opens by itself on a device that was already signed in', async () => {
+    const fake = makeApi();
+    const me = await addLearner('Me');
+    await db.outbox.clear();
+    await saveLink({ accountId: A.accountId, email: A.email, since: 0 });
+    await saveSignedIn(A);
+    expect(me.name).toBe('Me');
+    renderApp(fake);
+    await appShown();
+    await settle();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Words' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Guide' })).not.toBeInTheDocument();
+  });
+});

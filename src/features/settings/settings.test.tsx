@@ -103,6 +103,13 @@ describe('SettingsPage', () => {
     await waitFor(() => expect(listedHebrew()).toEqual([SEFER]));
   });
 
+  it('has Open the guide, which opens the Guide page', async () => {
+    const user = await renderApp();
+    await user.click(screen.getByRole('link', { name: 'Open the guide' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Guide' })).toBeInTheDocument();
+    expect(document.title).toBe('Guide · Shoresh');
+  });
+
   it('theme: System is the default, a change applies at once and survives a remount', async () => {
     const user = await renderApp();
     const group = screen.getByRole('radiogroup', { name: 'Theme' });
@@ -134,13 +141,14 @@ describe('SettingsPage', () => {
     expect(sample.textContent).toBe('שלום');
   });
 
-  it('shows four groups with the learner and data messages inside their own group', async () => {
+  it('shows five groups with the learner and data messages inside their own group', async () => {
     const user = await renderApp();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Appearance',
       'Hebrew',
       'Learners',
       'Your data',
+      'Guide',
     ]);
     const learners = screen.getByRole('region', { name: 'Learners' });
     const data = screen.getByRole('region', { name: 'Your data' });

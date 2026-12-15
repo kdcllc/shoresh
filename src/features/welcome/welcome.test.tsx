@@ -1,0 +1,114 @@
+// The guide page: five steps, each with an example and a link to its screen, Hebrew through
+// HebrewText, and remembered on the device once seen.
+
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { App } from '../../App';
+import { db } from '../../data/db';
+import { AppStateProvider } from '../../state/AppState';
+import { setBusy } from '../../state/busy';
+import { GuideAutoOpen } from './GuidePage';
+
+beforeEach(async () => {
+  await db.delete();
+  await db.open();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+async function renderGuide() {
+  const user = userEvent.setup();
+  render(<App router="memory" initialPath="/guide" />);
+  await within(screen.getByRole('banner')).findByText(/^[^…]+$/, { selector: 'bdi' });
+  await screen.findByRole('heading', { level: 1, name: 'Guide' });
+  return user;
+}
+
+/** The five steps (the navigation bar has list items too). */
+function stepItems(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>('.guide-steps > li'));
+}
+
+describe('the Guide page', () => {
+  it('has five steps, each with a link to its screen', async () => {
+    await renderGuide();
+    expect(document.title).toBe('Guide · Shoresh');
+    const steps = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(steps).toEqual(['Add or look up words', 'Review', 'Roots', 'Stories', 'Install the app and use it offline']);
+    const items = stepItems();
+    expect(items).toHaveLength(5);
+    const hrefs = items.map((li) => within(li).getAllByRole('link').map((a) => a.getAttribute('href')));
+    expect(hrefs).toEqual([['/words/new', '/words/import'], ['/review'], ['/roots'], ['/stories'], ['/']]);
+  });
+
+  it('shows both ways to add words and Add word in the first step', async () => {
+    await renderGuide();
+    const first = stepItems()[0] as HTMLElement;
+    expect(first).toHaveTextContent('Look up words');
+    expect(first).toHaveTextContent('Paste or file');
+    expect(within(first).getByRole('link', { name: 'Add word' })).toBeInTheDocument();
+  });
+
+  it('puts every Hebrew example in lang="he" dir="rtl"', async () => {
+    await renderGuide();
+    const walker = document.createTreeWalker(document.querySelector('.guide-page') as Element, NodeFilter.SHOW_TEXT);
+    let found = 0;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (!/[֐-׿]/.test(node.textContent ?? '')) continue;
+      found += 1;
+      expect(node.parentElement?.closest('[lang="he"][dir="rtl"]')).not.toBeNull();
+    }
+    expect(found).toBeGreaterThanOrEqual(4);
+  });
+
+  it('remembers on the device that it was seen', async () => {
+    await renderGuide();
+    await waitFor(async () => expect((await db.settings.get('guideSeen'))?.value).toBe(true));
+  });
+
+  it('follows a step link to its screen', async () => {
+    const user = await renderGuide();
+    await user.click(screen.getByRole('link', { name: 'Browse roots' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Roots' })).toBeInTheDocument();
+  });
+
+  it('does not open by itself in the app without accounts', async () => {
+    render(<App router="memory" />);
+    await within(screen.getByRole('banner')).findByText(/^[^…]+$/, { selector: 'bdi' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Words' })).toBeInTheDocument();
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+    expect(screen.queryByRole('heading', { level: 1, name: 'Guide' })).not.toBeInTheDocument();
+  });
+});
+
+function Where() {
+  return <p data-testid="where">{useLocation().pathname}</p>;
+}
+
+describe('the guide waits for a busy screen', () => {
+  afterEach(() => setBusy('test-screen', false));
+
+  it('does not open over a review or an unsaved form, and opens once that screen is left', async () => {
+    setBusy('test-screen', true);
+    render(
+      <AppStateProvider>
+        <MemoryRouter initialEntries={['/']}>
+          <GuideAutoOpen fresh />
+          <Where />
+        </MemoryRouter>
+      </AppStateProvider>,
+    );
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 300)); });
+    expect(screen.getByTestId('where')).toHaveTextContent('/');
+    expect(screen.getByTestId('where')).not.toHaveTextContent('/guide');
+    expect(await db.settings.get('guideSeen')).toBeUndefined();
+
+    act(() => setBusy('test-screen', false));
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/guide'));
+    expect((await db.settings.get('guideSeen'))?.value).toBe(true);
+  });
+});
