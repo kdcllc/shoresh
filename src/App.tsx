@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode, type RefObject } from 'react';
 import {
   createBrowserRouter,
   createMemoryRouter,
@@ -11,10 +11,13 @@ import {
   useNavigationType,
   type RouteObject,
 } from 'react-router-dom';
+import { api as defaultApi, type ApiClient } from './data/apiClient';
 import { EmptyState } from './components/EmptyState';
 import { Nav } from './components/Nav';
 import { ToastProvider } from './components/Toast';
 import { usePageTitle } from './components/usePageTitle';
+import { SignInPage } from './features/account/SignInPage';
+import { LearnerMovedToast, SyncNotice } from './features/account/SyncNotice';
 import { ReviewPage } from './features/review/ReviewPage';
 import { RootPage } from './features/roots/RootPage';
 import { RootsPage } from './features/roots/RootsPage';
@@ -24,6 +27,7 @@ import { WordDetailPage } from './features/words/WordDetailPage';
 import { ImportPage } from './features/words/ImportPage';
 import { WordForm } from './features/words/WordForm';
 import { WordsPage } from './features/words/WordsPage';
+import { AccountProvider, useAccount } from './state/AccountState';
 import { AppStateProvider } from './state/AppState';
 
 export interface AppProps {
@@ -31,6 +35,14 @@ export interface AppProps {
   router?: 'browser' | 'memory';
   /** First path for the memory router; default `/`. */
   initialPath?: string;
+  /**
+   * `'required'`: the sign-in screen is shown until a learner signs in, and words sync with the
+   * account. `'off'`: no accounts, as before. Default `'required'` with the browser router and
+   * `'off'` with the memory router.
+   */
+  account?: 'required' | 'off';
+  /** The API client; default the real one (tests pass a fake). */
+  api?: ApiClient;
 }
 
 function NotFound() {
@@ -167,25 +179,42 @@ export function Layout() {
       <Nav />
       <main id="main" className="app-main" tabIndex={-1} ref={mainRef}>
         <RouteTitle />
-        <Outlet />
+        <LearnerMovedToast />
+        <SyncNotice>
+          <Outlet />
+        </SyncNotice>
       </main>
       <ScrollRestoration />
     </div>
   );
 }
 
-export function App({ router = 'browser', initialPath = '/' }: AppProps = {}) {
+/** Shows the sign-in screen in place of the app until the account is ready. */
+function Gate({ children }: { children: ReactNode }) {
+  const { gate } = useAccount();
+  return gate.kind === 'ready' ? <>{children}</> : <SignInPage />;
+}
+
+export function App({ router = 'browser', initialPath = '/', account, api = defaultApi }: AppProps = {}) {
+  const mode = account ?? (router === 'memory' ? 'off' : 'required');
   // Created once per mount, never at module level.
   const [dataRouter] = useState(() =>
     router === 'memory'
       ? createMemoryRouter(buildRoutes(), { initialEntries: [initialPath] })
       : createBrowserRouter(buildRoutes()),
   );
-  return (
+  const app = (
     <AppStateProvider>
       <ToastProvider>
         <RouterProvider router={dataRouter} />
       </ToastProvider>
     </AppStateProvider>
+  );
+  if (mode === 'off') return app;
+  // The router is created above the gate, so the address first opened is shown after sign-in.
+  return (
+    <AccountProvider api={api}>
+      <Gate>{app}</Gate>
+    </AccountProvider>
   );
 }

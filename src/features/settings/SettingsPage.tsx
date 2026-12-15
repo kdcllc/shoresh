@@ -6,21 +6,11 @@ import { exportLearner, importLearner } from '../../data/exportImport';
 import type { Learner } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
 import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../../state/theme';
+import { download, fileSafe, localDate } from '../../state/AccountState';
+import { AccountSection } from '../account/AccountSection';
 import './settings.css';
 
 const NOT_SHORESH = 'Not a Shoresh export file';
-
-/** Local date as yyyy-mm-dd. */
-function localDate(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-/** Characters that no file system accepts in a file name are replaced with "-". */
-function fileSafe(name: string): string {
-  const safe = name.replace(/[\\/:*?"<>|]/g, '-').trim();
-  return safe === '' ? 'learner' : safe;
-}
 
 function exportFileName(learnerName: string, now: Date): string {
   return `shoresh-${fileSafe(learnerName)}-${localDate(now)}.json`;
@@ -274,16 +264,7 @@ export function SettingsPage() {
     setBusy(true);
     try {
       const file = await exportLearner(learner.id);
-      const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = exportFileName(learner.name, new Date());
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      // Revoke later: revoking right after click() can cancel the download in some browsers.
-      setTimeout(() => URL.revokeObjectURL(url), 0);
+      download(JSON.stringify(file, null, 2), exportFileName(learner.name, new Date()));
       setDataMessage({ kind: 'ok', text: `Exported ${file.words.length} words.` });
     } catch (err) {
       setDataMessage({ kind: 'error', text: err instanceof Error ? err.message : 'Export failed' });
@@ -438,6 +419,8 @@ export function SettingsPage() {
         </div>
         <MessageLine message={dataMessage} />
       </section>
+
+      <AccountSection />
     </section>
   );
 }
