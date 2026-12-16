@@ -1,4 +1,4 @@
-// The five steps of the guide: what each is for, a small example and where to go. The examples
+// The six steps of the guide: what each is for, a small example and where to go. The examples
 // are original (no word list copied); every Hebrew word goes through HebrewText.
 
 import type { ReactNode } from 'react';
@@ -64,6 +64,21 @@ export const GUIDE_STEPS: readonly GuideStep[] = [
       </p>
     ),
     links: [{ to: '/roots', label: 'Browse roots' }],
+  },
+  {
+    id: 'build',
+    title: 'Build words',
+    icon: 'edit',
+    text: 'Type a root and see the verbs and nouns Shoresh builds from it. Tap a verb form, or "Why this form?" on a noun, to see the reason.',
+    example: (
+      <p className="guide-example">
+        Type <HebrewText text={formatRoot('כתב')} /> and see <HebrewText text="כָּתַב" /> (he wrote) among the verbs.
+      </p>
+    ),
+    links: [
+      { to: '/build', label: 'Build words' },
+      { to: '/help#build-a-word', label: 'Learn how it works' },
+    ],
   },
   {
     id: 'stories',

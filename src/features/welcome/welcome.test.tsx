@@ -1,4 +1,4 @@
-// The guide page: five steps, each with an example and a link to its screen, Hebrew through
+// The guide page: six steps, each with an example and a link to its screen, Hebrew through
 // HebrewText, and remembered on the device once seen.
 
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { App } from '../../App';
 import { db } from '../../data/db';
+import { formOf } from '../help/helpContent';
 import { AppStateProvider } from '../../state/AppState';
 import { setBusy } from '../../state/busy';
 import { GuideAutoOpen } from './GuidePage';
@@ -29,21 +30,31 @@ async function renderGuide() {
   return user;
 }
 
-/** The five steps (the navigation bar has list items too). */
+/** The six steps (the navigation bar has list items too). */
 function stepItems(): HTMLElement[] {
   return Array.from(document.querySelectorAll<HTMLElement>('.guide-steps > li'));
 }
 
 describe('the Guide page', () => {
-  it('has five steps, each with a link to its screen', async () => {
+  it('has six steps, each with a link to its screen', async () => {
     await renderGuide();
     expect(document.title).toBe('Guide · Shoresh');
     const steps = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(steps).toEqual(['Add or look up words', 'Review', 'Roots', 'Stories', 'Install the app and use it offline']);
+    expect(steps).toEqual(['Add or look up words', 'Review', 'Roots', 'Build words', 'Stories', 'Install the app and use it offline']);
     const items = stepItems();
-    expect(items).toHaveLength(5);
+    expect(items).toHaveLength(6);
     const hrefs = items.map((li) => within(li).getAllByRole('link').map((a) => a.getAttribute('href')));
-    expect(hrefs).toEqual([['/words/new', '/words/import'], ['/review'], ['/roots'], ['/stories'], ['/']]);
+    expect(hrefs).toEqual([['/words/new', '/words/import'], ['/review'], ['/roots'], ['/build', '/help#build-a-word'], ['/stories'], ['/']]);
+  });
+
+  it('shows a built verb in the Build words example and names both ways to see a reason', async () => {
+    await renderGuide();
+    const step = stepItems()[3] as HTMLElement;
+    const example = step.querySelector('.guide-example') as HTMLElement;
+    expect(example.textContent).toContain(formOf('כתב', 'paal', 'past3ms'));
+    expect(example.textContent).toContain('he wrote');
+    expect(step).toHaveTextContent('Tap a verb form');
+    expect(step).toHaveTextContent('"Why this form?" on a noun');
   });
 
   it('shows both ways to add words and Add word in the first step', async () => {

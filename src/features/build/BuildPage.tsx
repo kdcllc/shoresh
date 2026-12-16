@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { Link, useSearchParams } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
 import { Icon } from '../../components/Icon';
+import { useHebrewKeyboard } from '../../components/useHebrewKeyboard';
 import { TabPanel, Tabs } from '../../components/Tabs';
 import { useToast } from '../../components/Toast';
 import { addWord, listWords } from '../../data/db';
@@ -54,6 +55,16 @@ const emptyChosen = (root: string): Chosen => ({ root, shared: {}, byBinyan: {},
 function RootForm({ initial, error, onSubmit }: { initial: string; error: boolean; onSubmit: (root: string) => void }) {
   const [typed, setTyped] = useState(initial);
   const [bad, setBad] = useState(error);
+  const rootRef = useRef<HTMLInputElement>(null);
+  const keyboard = useHebrewKeyboard({
+    fieldRef: rootRef,
+    value: typed,
+    onChange: (value) => {
+      setTyped(value);
+      setBad(false);
+    },
+    label: 'Root',
+  });
   function submit(e: FormEvent) {
     e.preventDefault();
     const parsed = parseRoot(typed);
@@ -66,6 +77,8 @@ function RootForm({ initial, error, onSubmit }: { initial: string; error: boolea
       <div className="inline-form">
         <input
           id="build-root"
+          ref={rootRef}
+          inputMode={keyboard.inputMode}
           type="text"
           lang="he"
           dir="rtl"
@@ -77,10 +90,12 @@ function RootForm({ initial, error, onSubmit }: { initial: string; error: boolea
           aria-invalid={bad}
           aria-describedby={bad ? 'build-root-help build-root-error' : 'build-root-help'}
         />
+        {keyboard.toggle}
         <button type="submit" className="button primary">
           Build
         </button>
       </div>
+      {keyboard.panel}
       <p id="build-root-help" className="root-help">
         Type 3 or 4 Hebrew letters, with or without dots, dashes or niqqud.
       </p>
@@ -398,6 +413,9 @@ export function BuildPage() {
           <Tabs label="Words" idBase="build" tabs={TABS} active={tab} onChange={setTab} />
           <TabPanel idBase="build" id="verbs" active={tab === 'verbs'}>
             <BinyanList items={binyanItems} active={binyan} onPick={(id) => id !== binyan && go({ root, binyan: id })} />
+            <p className="root-help">
+              <Link to={`/help#binyan-${binyan}`}>About {BINYANIM.find((b) => b.id === binyan)?.name}</Link>
+            </p>
             {checkBar}
             {conj === undefined ? (
               <p className="error" role="alert">
@@ -432,6 +450,7 @@ export function BuildPage() {
                       scope={`${root}:${binyan}`}
                       forceOpen={openView.match?.spelling === 'differs'}
                       subject="this verb"
+                      helpLink={<Link to="/help#weak-roots">Why Shoresh guesses</Link>}
                       onChange={(n, v) => setFact('verbs', n, v)}
                     />
                   }
@@ -440,6 +459,9 @@ export function BuildPage() {
             )}
           </TabPanel>
           <TabPanel idBase="build" id="nouns" active={tab === 'nouns'}>
+            <p className="root-help">
+              <Link to="/help#noun-patterns">How noun patterns work</Link>
+            </p>
             {checkBar}
             <FactNotice
               guessed={nouns?.guessed ?? []}
@@ -450,6 +472,7 @@ export function BuildPage() {
               resolved={nounDefaults}
               forceOpen={false}
               subject="these nouns"
+              helpLink={<Link to="/help#weak-roots">Why Shoresh guesses</Link>}
               onChange={(n, v) => setFact('nouns', n, v)}
             />
             <NounList

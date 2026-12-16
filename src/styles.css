@@ -1159,3 +1159,34 @@ details[open] > summary::before {
     scroll-behavior: auto !important;
   }
 }
+
+/* Help is one tap away: the link sits next to the learner switcher, and the pair wraps under the brand when narrow. */
+.header-end {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.help-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-inline-size: 2.75rem;
+  min-block-size: 2.75rem;
+  border-radius: var(--radius-pill);
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.help-link[aria-current='page'] {
+  background: var(--accent-soft);
+}
+
+@media (hover: hover) {
+  .help-link:hover {
+    background: var(--sunken);
+  }
+}

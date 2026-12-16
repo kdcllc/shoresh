@@ -95,8 +95,22 @@ file first, then the engine.
 - The interface is English (LTR). Hebrew is rendered **only** through the `HebrewText`
   component (`src/components/HebrewText.tsx`), which sets `lang="he" dir="rtl"` and
   applies `unicode-bidi: isolate` so Hebrew never reorders the English text around it.
+  The exception is the key labels of the on-screen keyboard (`src/components/HebrewKeyboard.tsx`).
+  They do not use `HebrewText`, because it removes the points when the learner hides niqqud. They
+  set `lang`, `dir` and the class `he` themselves.
 - CSS uses logical properties (`margin-inline`, `padding-inline`, `inset-inline`,
   `text-align: start`/`end`) and never physical left/right on Hebrew blocks.
+
+## On-screen keyboard
+
+The keyboard (`src/domain/hebrewKeyboard.ts`, `src/components/HebrewKeyboard.tsx`) types exactly
+what its keys say and reorders nothing.
+
+- A point is typed after its letter.
+- Backspace removes one code point, so a point goes before its letter; with text selected it
+  removes the selection.
+- Final forms are keys of their own.
+- The shin and sin dot keys show ש with the dot and type only the dot.
 
 ## Pealim and other dictionaries
 

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { EmptyState } from '../../components/EmptyState';
 import { HebrewText } from '../../components/HebrewText';
+import { useHebrewKeyboard } from '../../components/useHebrewKeyboard';
 import { listRoots } from '../../data/db';
 import { formatRoot, parseRoot } from '../../domain/roots';
 import { ROOT_FAMILIES } from '../../domain/seed';
@@ -27,6 +28,15 @@ export function RootsPage() {
   const [query, setQuery] = useState('');
   const [error, setError] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const keyboard = useHebrewKeyboard({
+    fieldRef: inputRef,
+    value: query,
+    onChange: (value) => {
+      setQuery(value);
+      setError(false);
+    },
+    label: 'Find a root',
+  });
 
   useEffect(() => {
     if (learnerId === undefined) return;
@@ -56,12 +66,16 @@ export function RootsPage() {
   return (
     <section className="roots-page">
       <h1>Roots</h1>
+      <p className="root-help">
+        <Link to="/help#what-is-a-root">How roots work</Link>
+      </p>
 
       <form className="root-search" role="search" onSubmit={onSearch} noValidate>
         <label htmlFor="root-search-input">Find a root</label>
         <div className="inline-form">
           <input
             ref={inputRef}
+            inputMode={keyboard.inputMode}
             id="root-search-input"
             type="search"
             lang="he"
@@ -74,10 +88,12 @@ export function RootsPage() {
             aria-describedby={error ? 'root-search-help root-search-error' : 'root-search-help'}
             aria-invalid={error}
           />
+          {keyboard.toggle}
           <button type="submit" className="button primary">
             Find root
           </button>
         </div>
+        {keyboard.panel}
         <p id="root-search-help" className="root-help">
           Type 3 or 4 Hebrew letters, with or without dots, dashes or niqqud.
         </p>

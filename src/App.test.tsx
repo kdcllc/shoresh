@@ -218,6 +218,60 @@ describe('page title and focus inside the layout', () => {
     expect(screen.getByRole('link', { name: 'Filter' })).toHaveFocus();
     expect(screen.getByRole('main')).not.toHaveFocus();
   });
+
+  it('keeps focus on a lesson heading after a link from another page', async () => {
+    const user = userEvent.setup();
+    render(<App router="memory" initialPath="/roots" />);
+    await waitLoaded();
+    await user.click(await screen.findByRole('link', { name: 'How roots work' }));
+    await screen.findByRole('heading', { level: 1, name: 'Help' });
+    const heading = document.getElementById('what-is-a-root');
+    expect(heading).not.toBeNull();
+    expect(heading).toHaveFocus();
+    expect(screen.getByRole('main')).not.toHaveFocus();
+  });
+
+  it('moves focus to main when a stray percent sign is in the hash', async () => {
+    const user = userEvent.setup();
+    renderLayout([
+      { path: '/', element: <Link to="/help#100%">Go</Link>, title: 'Home' },
+      { path: '/help', element: <h1>Help</h1>, title: 'Help' },
+    ]);
+    await waitLoaded();
+    await user.click(screen.getByRole('link', { name: 'Go' }));
+    expect(await screen.findByRole('heading', { name: 'Help' })).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('moves focus to main when an element that survives the navigation has focus and no hash matches', async () => {
+    const user = userEvent.setup();
+    function Survivor({ to, label }: { to: string; label: string }) {
+      return (
+        <>
+          <button id="keep" type="button">
+            Keep
+          </button>
+          <Link to={to}>{label}</Link>
+        </>
+      );
+    }
+    renderLayout([
+      { path: '/', element: <Survivor to="/other" label="Next" />, title: 'One' },
+      { path: '/other', element: <Survivor to="/" label="Back" />, title: 'Two' },
+    ]);
+    await waitLoaded();
+    await user.click(screen.getByRole('link', { name: 'Next' }));
+    await screen.findByRole('link', { name: 'Back' });
+    // The button is still mounted but is no longer focused; focus it, then navigate by script.
+    const keep = document.getElementById('keep') as HTMLElement;
+    keep.focus();
+    expect(keep).toHaveFocus();
+    await act(async () => {
+      keep.closest('main')!.querySelector('a')!.click();
+    });
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(keep).not.toHaveFocus();
+  });
 });
 
 function GuardedForm({ saveTo }: { saveTo?: string }) {

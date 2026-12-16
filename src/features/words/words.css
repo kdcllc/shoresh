@@ -17,6 +17,23 @@
   padding-inline-start: 2.5rem;
 }
 
+/* A Hebrew field with its keyboard button beside it; the panel comes below the row. */
+.kb-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.kb-row > :is(input, textarea, .search-box) {
+  flex: 1 1 0;
+  min-inline-size: 0;
+}
+
+.kb-btn {
+  display: flex;
+  flex: none;
+}
+
 .words-page > .hint {
   margin-block: var(--space-4);
 }

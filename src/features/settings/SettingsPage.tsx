@@ -428,7 +428,7 @@ export function SettingsPage() {
 
       <section className="card settings-card" aria-labelledby="settings-guide">
         <h2 id="settings-guide">Guide</h2>
-        <p>Five short steps on adding words, review, roots, stories and using Shoresh offline.</p>
+        <p>Six short steps on adding words, review, roots, building words, stories and using Shoresh offline.</p>
         <div className="actions">
           <Link to="/guide" className="button">
             Open the guide

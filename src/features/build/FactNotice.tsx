@@ -1,6 +1,6 @@
 // The notice of guesses: one closed line, and a labelled choice for each detail the learner can set.
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { HebrewText } from '../../components/HebrewText';
 import type { FactName, VerbFacts } from '../../domain/morphology/types';
 import { FACT_LABELS } from './ConjugationTable';
@@ -58,7 +58,7 @@ function FactControl({
 }
 
 export function FactNotice({
-  guessed, set, given, resolved, root, scope, forceOpen, subject, onChange,
+  guessed, set, given, resolved, root, scope, forceOpen, subject, helpLink, onChange,
 }: {
   guessed: readonly FactName[];
   set: readonly FactName[];
@@ -71,6 +71,8 @@ export function FactNotice({
   /** Open the notice although the learner has not: Pealim spells the verb differently. */
   forceOpen: boolean;
   subject: string;
+  /** A link to the lesson on guesses; the caller makes it, so this file needs no router. */
+  helpLink?: ReactNode;
   onChange: (name: FactName, v: FactValue | undefined) => void;
 }) {
   const [mine, setMine] = useState<{ scope: string; open: boolean; used: boolean } | null>(null);
@@ -111,6 +113,7 @@ export function FactNotice({
             }}
           />
         ))}
+        {helpLink && <p>{helpLink}</p>}
       </div>
     </section>
   );

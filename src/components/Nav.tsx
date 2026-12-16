@@ -30,25 +30,30 @@ export function Nav() {
         <Link to="/" className="brand" translate="no">
           Shoresh
         </Link>
-        <div className="learner-switch">
-          <span className="learner-pill">
-            <Icon name="learner" size={20} />
-            <bdi>{learner ? learner.name : '…'}</bdi>
-            <Icon name="chevron" size={16} className="learner-chevron" />
-            <select
-              aria-label="Switch learner"
-              value={learner?.id ?? ''}
-              disabled={learner === null}
-              onChange={(e) => void switchLearner(e.target.value)}
-            >
-              {learner === null && <option value="">Loading…</option>}
-              {learners.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          </span>
+        <div className="header-end">
+          <div className="learner-switch">
+            <span className="learner-pill">
+              <Icon name="learner" size={20} />
+              <bdi>{learner ? learner.name : '…'}</bdi>
+              <Icon name="chevron" size={16} className="learner-chevron" />
+              <select
+                aria-label="Switch learner"
+                value={learner?.id ?? ''}
+                disabled={learner === null}
+                onChange={(e) => void switchLearner(e.target.value)}
+              >
+                {learner === null && <option value="">Loading…</option>}
+                {learners.map((l) => (
+                  <option key={l.id} value={l.id}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </div>
+          <Link to="/help" className="help-link" aria-label="Help" aria-current={pathname.startsWith('/help') ? 'page' : undefined}>
+            <Icon name="help" size={22} />
+          </Link>
         </div>
       </header>
       <nav className="main-nav" aria-label="Main">

@@ -23,6 +23,8 @@ export interface HelpLesson {
   id: string;
   title: string;
   parts: HelpPart[];
+  /** True when each part's heading has an address of its own (/help#<part id>). */
+  partAddresses?: boolean;
 }
 
 /** The longest a part of a lesson may be, in words. */
@@ -151,6 +153,7 @@ export const HELP_LESSONS: readonly HelpLesson[] = [
   {
     id: 'seven-binyanim',
     title: 'The seven binyanim',
+    partAddresses: true,
     parts: BINYANIM.map((b) => ({
       id: `binyan-${b.id}`,
       title: (
@@ -160,6 +163,93 @@ export const HELP_LESSONS: readonly HelpLesson[] = [
       ),
       body: BINYAN_PARTS[b.id],
     })),
+  },
+  {
+    id: 'build-a-word',
+    title: 'Build a word, step by step',
+    parts: [
+      {
+        id: 'build-1',
+        title: '1. Start with the root',
+        body: (
+          <p>
+            Every word in this lesson grows from one root, <Root root="כתב" />, which is about writing. A root is usually three letters that carry a core idea. Each word built from it keeps those three letters, in the same order.
+          </p>
+        ),
+      },
+      {
+        id: 'build-2',
+        title: '2. Pour it into a binyan',
+        body: (
+          <>
+            <p>
+              A binyan is a fixed verb shape. Pa'al is the plainest. Pour the root into it and no letter is added: only vowel signs and a dot inside the <HebrewText text="כ" /> are added. The three root letters stay in order.
+            </p>
+            <Forms root="כתב" binyan="paal" items={[['past3ms', 'he wrote']]} />
+          </>
+        ),
+      },
+      {
+        id: 'build-3',
+        title: '3. Change the ending',
+        body: (
+          <>
+            <p>
+              The past tense is about something that already happened. An ending says who did it. For "I", the ending -ti is added after the root: the letters <HebrewText text="ת" /> and <HebrewText text="י" />. The vowel signs change too, and the three root letters stay in order.
+            </p>
+            <Forms root="כתב" binyan="paal" items={[['past1s', 'I wrote']]} />
+          </>
+        ),
+      },
+      {
+        id: 'build-4',
+        title: '4. Change the front',
+        body: (
+          <>
+            <p>
+              The future tense is about something that has not happened yet. For "he", a <HebrewText text="י" /> is added in front, and a <HebrewText text="ו" /> is added after the second root letter. The vowel signs change, and the three root letters stay in order.
+            </p>
+            <Forms root="כתב" binyan="paal" items={[['future3ms', 'he will write']]} />
+          </>
+        ),
+      },
+      {
+        id: 'build-5',
+        title: '5. Change the binyan',
+        body: (
+          <>
+            <p>
+              The same three letters in another binyan give another meaning. Hif'il adds a <HebrewText text="ה" /> in front and a <HebrewText text="י" /> before the last root letter. Hitpa'el adds a <HebrewText text="ה" /> and a <HebrewText text="ת" /> in front. In both, the three root letters stay in order.
+            </p>
+            <Forms root="כתב" binyan="hifil" items={[['past3ms', 'he dictated']]} />
+            <Forms root="כתב" binyan="hitpael" items={[['past3ms', 'he corresponded']]} />
+          </>
+        ),
+      },
+      {
+        id: 'build-6',
+        title: '6. Make a noun',
+        body: (
+          <>
+            <p>
+              Nouns are poured into shapes too. In the shape called miCCaC, each C stands for a root letter. It adds a <HebrewText text="מ" /> in front, plus new vowel signs. The three root letters stay in order.
+            </p>
+            <Example>
+              <HebrewText text={nounOf('כתב', 'miccac')} /> (a letter that you mail)
+            </Example>
+          </>
+        ),
+      },
+      {
+        id: 'build-7',
+        title: '7. Check it',
+        body: (
+          <p>
+            A built shape may not be a real word: each root uses only some of the shapes. Shoresh shows a label on each verb pattern and each noun: a short note on how sure it is that the word exists. Read the label, and compare the word with Pealim, an online Hebrew dictionary, before you trust it.
+          </p>
+        ),
+      },
+    ],
   },
   {
     id: 'present',
@@ -300,6 +390,25 @@ export const HELP_LESSONS: readonly HelpLesson[] = [
           <p>
             Shoresh builds shapes from rules. A shape can be correct and still not be used: each root uses only some of the binyanim and noun shapes, and leaves the others unused. Only a tap on "Check on Pealim" or "Check all" asks the website. Nothing is sent before that.
           </p>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'hebrew-keyboard',
+    title: 'Typing Hebrew',
+    parts: [
+      {
+        id: 'keyboard-1',
+        body: (
+          <>
+            <p>
+              The keyboard button beside a Hebrew field opens a Hebrew keyboard. Its keys are in the standard Israeli order. The Niqqud key shows the vowel signs; type a sign after its letter. Backspace removes one sign at a time.
+            </p>
+            <p>
+              While the keyboard is open, your phone's own keyboard stays hidden. You do not need niqqud to search or to type a root.
+            </p>
+          </>
         ),
       },
     ],
