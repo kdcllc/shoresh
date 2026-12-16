@@ -1,6 +1,6 @@
 // The Help page: short lessons about roots, binyanim, tenses, weak roots, noun patterns and labels,
-// then the full lists of noun patterns and rule notes. Works offline (nothing is fetched). A
-// lesson address (/help#weak-roots) scrolls to its heading and focuses it.
+// then a lesson on typing Hebrew and the full lists of noun patterns and rule notes. Works offline
+// (nothing is fetched). A lesson address (/help#weak-roots) scrolls to its heading and focuses it.
 
 import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -11,7 +11,11 @@ import { MixedText } from '../build/MixedText';
 import { HELP_LESSONS, HELP_REFERENCE, RELIABILITY_TEXT } from './helpContent';
 import './help.css';
 
-const SECTION_IDS: readonly string[] = [...HELP_LESSONS.map((l) => l.id), ...HELP_REFERENCE.map((r) => r.id)];
+const SECTION_IDS: readonly string[] = [
+  ...HELP_LESSONS.map((l) => l.id),
+  ...HELP_LESSONS.filter((l) => l.partAddresses).flatMap((l) => l.parts.map((p) => p.id)),
+  ...HELP_REFERENCE.map((r) => r.id),
+];
 const SCROLL_TRIES = 20;
 
 /** Moves to the heading of a section and focuses it; a scroll that jsdom cannot do is skipped. */
@@ -52,7 +56,7 @@ export function HelpPage() {
       <div className="page-head">
         <h1>Help</h1>
       </div>
-      <p>Short lessons on how Shoresh builds Hebrew verbs and nouns from a root. The examples are built by the same rules the Build words screen uses.</p>
+      <p>Short lessons on how Shoresh builds Hebrew verbs and nouns from a root, and on typing Hebrew. The examples are built by the same rules the Build words screen uses.</p>
 
       <nav aria-label="Contents" className="help-contents">
         <ol>
@@ -71,10 +75,21 @@ export function HelpPage() {
           </h2>
           {lesson.parts.map((part) => (
             <div key={part.id} className="card help-part">
-              {part.title && <h3>{part.title}</h3>}
+              {part.title && (
+                <h3 id={lesson.partAddresses ? part.id : undefined} tabIndex={lesson.partAddresses ? -1 : undefined}>
+                  {part.title}
+                </h3>
+              )}
               {part.body}
             </div>
           ))}
+          {lesson.id === 'build-a-word' && (
+            <p>
+              <Link to={`/build?root=${encodeURIComponent('כתב')}&binyan=paal`} className="button">
+                Try it on Build words
+              </Link>
+            </p>
+          )}
           {lesson.id === 'weak-roots' && (
             <p>
               <Link to={`/build?root=${encodeURIComponent('ישב')}`} className="button">

@@ -209,6 +209,9 @@ export function RootPage() {
           Build verbs and nouns
         </Link>
       </p>
+      <p>
+        <Link to="/help#build-a-word">How words are built from a root</Link>
+      </p>
 
       <section aria-labelledby="your-words-heading">
         <h2 id="your-words-heading">Your words</h2>

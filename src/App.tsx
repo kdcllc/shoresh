@@ -164,14 +164,19 @@ export function Layout() {
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
   const firstSignIn = useContext(FirstSignInContext);
+  const { hash } = useLocation();
   const lastPath = useRef(pathname);
 
-  // Move focus to the page when the pathname changes (not on first load or query changes).
+  // Move focus to the page when the pathname changes (not on first load or query changes). A page
+  // that already focused the heading named by the address hash (a Help lesson) keeps it. Ids are
+  // compared as raw strings; the hash is not decoded.
   useEffect(() => {
     if (lastPath.current === pathname) return;
     lastPath.current = pathname;
+    const id = hash.slice(1);
+    if (id !== '' && document.activeElement?.id === id) return;
     mainRef.current?.focus({ preventScroll: true });
-  }, [pathname]);
+  }, [pathname, hash]);
 
   useRestoreScrollOnBack(mainRef);
 

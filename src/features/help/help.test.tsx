@@ -49,18 +49,21 @@ describe('the Help page content', () => {
     expect(document.title).toBe('Help · Shoresh');
     const headings = within(page()).getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings.slice(0, HELP_LESSONS.length)).toEqual(HELP_LESSONS.map((l) => l.title));
-    expect(headings.slice(0, 10)).toEqual([
+    expect(headings.slice(0, 12)).toEqual([
       'What a root is',
       'What a binyan is',
       'The seven binyanim',
+      'Build a word, step by step',
       'Present tense',
       'Past tense',
       'Future tense and commands',
       'Weak roots',
       'Noun patterns',
       'What the labels mean',
+      'Typing Hebrew',
       'All noun patterns',
     ]);
+    expect(headings[HELP_LESSONS.length - 1]).toBe('Typing Hebrew');
     expect(within(page()).getByRole('list', { name: 'Noun patterns' }).children).toHaveLength(NOUN_PATTERNS.length);
     expect(NOUN_PATTERNS).toHaveLength(21);
     expect(within(page()).getByRole('list', { name: 'Rule notes' }).children).toHaveLength(Object.keys(RULE_NOTES).length);
@@ -95,6 +98,10 @@ describe('the Help page content', () => {
     await renderHelp();
     const hrefs = within(page()).getAllByRole('link').map((a) => a.getAttribute('href'));
     expect(hrefs).toContain(`/build?root=${encodeURIComponent('כתב')}`);
+    expect(hrefs).toContain(`/build?root=${encodeURIComponent('כתב')}&binyan=paal`);
+    expect(screen.getByRole('link', { name: 'Try it on Build words' }).getAttribute('href')).toBe(
+      `/build?root=${encodeURIComponent('כתב')}&binyan=paal`,
+    );
     for (const lesson of HELP_LESSONS) expect(hrefs).toContain(`/help#${lesson.id}`);
     const nav = document.querySelector('nav.main-nav, .main-nav') as HTMLElement;
     expect(within(nav).queryByRole('link', { name: /help/i })).toBeNull();
@@ -107,13 +114,17 @@ describe('the Help page content', () => {
 
     await renderApp('/guide');
     await screen.findByRole('heading', { level: 1, name: 'Guide' });
-    expect(screen.getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help');
+    expect(within(document.querySelector('.guide-page') as HTMLElement).getByRole('link', { name: 'Help' }).getAttribute('href')).toBe('/help');
   });
 });
 
 describe('lesson ids', () => {
   it('are unique and never equal an id in index.html', () => {
-    const ids = [...HELP_LESSONS.map((l) => l.id), ...HELP_REFERENCE.map((r) => r.id)];
+    const ids = [
+      ...HELP_LESSONS.map((l) => l.id),
+      ...HELP_LESSONS.flatMap((l) => l.parts.map((p) => p.id)),
+      ...HELP_REFERENCE.map((r) => r.id),
+    ];
     expect(new Set(ids).size).toBe(ids.length);
     const taken = Array.from(indexHtml.matchAll(/\bid="([^"]+)"/g)).map((m) => m[1]);
     expect(taken).toContain('root');
@@ -127,6 +138,17 @@ describe('lesson addresses', () => {
     const heading = screen.getByRole('heading', { level: 2, name: 'Weak roots' });
     await waitFor(() => expect(document.activeElement).toBe(heading));
     expect(heading.getAttribute('tabindex')).toBe('-1');
+  });
+
+  it('focuses the heading of a verb pattern and keeps it out of the contents', async () => {
+    await renderHelp('/help#binyan-hitpael');
+    const heading = document.getElementById('binyan-hitpael') as HTMLElement;
+    expect(heading.tagName).toBe('H3');
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    for (const b of BINYANIM) expect(document.getElementById(`binyan-${b.id}`), b.id).not.toBeNull();
+    const contents = within(screen.getByRole('navigation', { name: 'Contents' })).getAllByRole('link');
+    expect(contents.some((a) => (a.getAttribute('href') ?? '').includes('#binyan-'))).toBe(false);
   });
 
   it('works again on a second tap of the same contents link', async () => {
@@ -252,6 +274,30 @@ describe('the lists and examples', () => {
       expect(hebrew, `${root} ${binyan} ${slot}`).not.toBe('');
       expect(shown.some((t) => t.includes(who) && t.includes(hebrew)), `${who} ${hebrew}`).toBe(true);
     }
+  });
+
+  it('walks through building words from a root in seven parts and explains the keyboard', async () => {
+    await renderHelp();
+    const lesson = within(page()).getByRole('heading', { level: 2, name: 'Build a word, step by step' }).closest('section') as HTMLElement;
+    const titles = within(lesson).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+    expect(titles).toHaveLength(7);
+    expect(titles[1]).toContain('binyan');
+    const built: Array<[string, string]> = [
+      ['he wrote', formOf('כתב', 'paal', 'past3ms')],
+      ['I wrote', formOf('כתב', 'paal', 'past1s')],
+      ['he will write', formOf('כתב', 'paal', 'future3ms')],
+      ['he dictated', formOf('כתב', 'hifil', 'past3ms')],
+      ['he corresponded', formOf('כתב', 'hitpael', 'past3ms')],
+      ['a letter that you mail', buildNouns('כתב').candidates.find((c) => c.pattern.id === 'miccac')?.singular ?? ''],
+    ];
+    const lines = Array.from(lesson.querySelectorAll('.help-forms li, .help-example')).map((el) => el.textContent ?? '');
+    for (const [label, hebrew] of built) {
+      expect(hebrew, label).not.toBe('');
+      expect(lines.some((t) => t.includes(label) && t.includes(hebrew)), label).toBe(true);
+    }
+    const keyboard = within(page()).getByRole('heading', { level: 2, name: 'Typing Hebrew' }).closest('section') as HTMLElement;
+    expect(keyboard.textContent).toContain('standard Israeli order');
+    expect(keyboard.textContent).toContain('Backspace removes one sign at a time');
   });
 
   it('points every contents link at a heading on the page', async () => {

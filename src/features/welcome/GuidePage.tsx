@@ -1,4 +1,4 @@
-// The guide: five short steps, each with a small example and a link to its screen. It is a
+// The guide: six short steps, each with a small example and a link to its screen. It is a
 // route of its own (/guide), opens by itself once after a first sign-in with no words, and is
 // always one click away from Words (when empty) and Settings.
 
@@ -26,7 +26,7 @@ export function GuidePage() {
         <h1>Guide</h1>
       </div>
       <p>
-        Five short steps. You can open this page again from Settings at any time. For how roots and verbs work, see <Link to="/help">Help</Link>.
+        Six short steps. You can open this page again from Settings at any time. For how roots and verbs work, see <Link to="/help">Help</Link>.
       </p>
       <ol className="guide-steps">
         {GUIDE_STEPS.map((step) => (

@@ -25,6 +25,10 @@
   gap: var(--space-3);
 }
 
+.build-page .fact-controls[hidden] {
+  display: none;
+}
+
 .build-page .fact-control {
   display: flex;
   flex-direction: column;
