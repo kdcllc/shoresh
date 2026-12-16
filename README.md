@@ -12,6 +12,11 @@ words you know into short reading stories.
   part of speech, gender, root, binyan, source (for example "Duolingo unit 3"), tags and
   notes. Search ignores niqqud and final-letter forms. When cards are due, the **Words**
   screen shows how many, with a **Start review** button.
+- **Hebrew keyboard**: an on-screen Hebrew keyboard for the Build words and Roots fields, the
+  Words search, the Hebrew and Root fields of the word form, and the Pealim lookup box. Open it
+  with the keyboard button beside the field. Its keys are in the standard Israeli order, and a
+  **Niqqud** key shows the vowel signs. It works on phones, where the phone's own keyboard stays
+  hidden while it is open, and it works offline.
 - **Import words**: add many words at once by pasting a Pealim table or search results, a
   CSV or tab-separated file, or `hebrew - english` lines, with a preview first. When you are
   signed in, the **Look up words** tab fetches matches from Pealim through the Shoresh API for
@@ -30,8 +35,10 @@ words you know into short reading stories.
   is marked "Possible word, not confirmed" until it is found on Pealim. A signed-in learner can
   check one word, or all words on the open tab, on Pealim, and add a word that is built-in or
   found.
-- **Help**: short lessons on roots, binyanim, tenses, weak roots, noun patterns and what the
-  labels mean.
+- **Help**: short lessons on roots, binyanim, tenses, weak roots, noun patterns, what the labels
+  mean and typing Hebrew, with a step-by-step lesson that builds words from a root. Help opens
+  from the question mark in the header of every screen once you are in, and Roots, a root's
+  page and Build words link to the matching lesson.
 - **Stories**: short Hebrew stories built from your own words, with English under each line
   and your learned words highlighted. The screen has three tabs: **Build**, **From AI chat**
   (copy a prompt for any AI chat and save the story you paste back) and **Saved**. On Build
@@ -56,7 +63,7 @@ as a JSON file, and **Import** to load it on another device or browser. Settings
 theme are not in the file.
 
 The first screen, before you sign in, explains what Shoresh does and what it keeps. Once you
-are in, **Settings → Open the guide** shows five short steps, and **Settings → Open Help** opens
+are in, **Settings → Open the guide** shows six short steps, and **Settings → Open Help** opens
 the lessons. **Settings → About** shows the version and a **Check for updates** button; a new
 release also takes over by itself.
 
@@ -67,7 +74,8 @@ opened, taps, pointer movement and scrolling, and details of your browser and de
 on the screen is hidden. Clarity sends this to Microsoft, and it can set cookies. The addresses
 of pages and of tapped links are not hidden. They can contain a Hebrew root. The first screen
 and **Settings → Usage recording** say this too, with a link to the
-[Microsoft privacy statement](https://privacy.microsoft.com/privacystatement).
+[Microsoft privacy statement](https://privacy.microsoft.com/privacystatement). Taps on the
+on-screen Hebrew keyboard are not passed to Clarity.
 
 The recording is always on in the published app, and there is no switch to turn it off. A copy
 you run locally on `localhost` records nothing.

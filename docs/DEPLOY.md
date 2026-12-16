@@ -133,8 +133,16 @@ never send anything. A production build opened under any other address does reco
   it receives one
   ([Consent Mode](https://learn.microsoft.com/en-us/clarity/setup-and-installation/consent-mode)).
   The app's notice says Clarity can set cookies.
+- Clarity records the position and target of taps through listeners on `document`. The on-screen
+  Hebrew keyboard stops the ones aimed at its keys and panel on `window` while it is open
+  (`src/components/HebrewKeyboard.tsx`), because on a fixed key layout taps would spell out what
+  is typed. This was checked against clarity-js 0.8.78; the published script can be another
+  version. Code around the keyboard that needs these events listens on `window` in the capture
+  phase.
 - The tests never reach Microsoft's real servers. On the first day after the deploy, open the
   Clarity dashboard and check that recordings arrive and that no text is readable in them.
+  Also type a word with the on-screen keyboard and check that the recording shows no taps on
+  keys.
 
 To remove it, delete the `startClarity` call in `src/main.tsx`, `src/state/clarity.ts`, the
 `@microsoft/clarity` package, the two hosts from the policy in `public/staticwebapp.config.json`,
