@@ -5,6 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { EmptyState } from '../../components/EmptyState';
 import { HebrewText } from '../../components/HebrewText';
 import { Icon } from '../../components/Icon';
+import { useHebrewKeyboard } from '../../components/useHebrewKeyboard';
 import { useRecount } from '../../components/useRecount';
 import { countDueReviews, listWords, searchWords } from '../../data/db';
 import { formatRoot } from '../../domain/roots';
@@ -101,6 +102,7 @@ export function WordsPage() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchFieldRef = useRef<HTMLDivElement>(null);
+  const keyboard = useHebrewKeyboard({ fieldRef: searchRef, value: query, onChange: changeQuery, label: 'Search' });
   // Where the search field was on the screen just before new counts arrived (only when scrolled).
   const fieldTopBefore = useRef<number | null>(null);
   const learnerId = learner?.id;
@@ -199,19 +201,24 @@ export function WordsPage() {
 
           <div className="field" ref={searchFieldRef}>
             <label htmlFor="word-search">Search</label>
-            <div className="search-box">
-              <Icon name="search" size={20} className="search-icon" />
-              <input
-                id="word-search"
-                ref={searchRef}
-                type="search"
-                aria-label="Search"
-                dir="auto"
-                value={query}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => changeQuery(e.target.value)}
-                placeholder="Hebrew or English…"
-              />
+            <div className="kb-row">
+              <div className="search-box">
+                <Icon name="search" size={20} className="search-icon" />
+                <input
+                  id="word-search"
+                  ref={searchRef}
+                  inputMode={keyboard.inputMode}
+                  type="search"
+                  aria-label="Search"
+                  dir="auto"
+                  value={query}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => changeQuery(e.target.value)}
+                  placeholder="Hebrew or English…"
+                />
+              </div>
+              {keyboard.toggle}
             </div>
+            {keyboard.panel}
           </div>
 
           <p className="count" role="status">

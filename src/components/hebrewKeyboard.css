@@ -1,0 +1,93 @@
+/* The on-screen Hebrew keyboard. Logical properties only; colours come from src/styles.css.
+   The panel sits in the page flow (it pushes content down) and never scrolls sideways: the
+   keys share the width, so ten keys fit a 320px screen. */
+
+.hk-toggle {
+  flex: none;
+  min-inline-size: 2.75rem;
+  padding-inline: var(--space-2);
+}
+
+.hk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-block: var(--space-2);
+  padding: var(--space-2);
+  background-color: var(--sunken);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.hk-row {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-1);
+}
+
+.hk-key {
+  position: relative;
+  flex: 1 1 0;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding-block: 0;
+  padding-inline: 0;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  overflow-wrap: normal;
+}
+
+.hk-key .he {
+  font-size: 1.375rem;
+  line-height: 1.3;
+}
+
+/* The vowel signs are small marks on a dotted circle: a larger bold face and taller keys keep them
+   apart and inside the border. */
+.hk-key.hk-point {
+  min-block-size: 3.25rem;
+}
+
+.hk-key.hk-point .he {
+  display: block;
+  font-size: 2.125rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.hk-key.hk-letter {
+  max-inline-size: 3.5rem;
+}
+
+/* The bottom row shares its width: space widest, Niqqud next, the rest narrow. */
+.hk-key.hk-wide {
+  flex-grow: 4;
+}
+
+.hk-key.hk-mid {
+  flex-grow: 3;
+}
+
+.hk-key:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.hk-panel .hk-key[aria-pressed='true'] {
+  color: var(--on-accent);
+  background-color: var(--accent);
+}
+
+/* Forced colours keep the borders and mark the pressed key with the system highlight. */
+@media (forced-colors: active) {
+  .hk-key {
+    border-color: ButtonText;
+  }
+
+  .hk-panel .hk-key[aria-pressed='true'] {
+    forced-color-adjust: none;
+    color: HighlightText;
+    background-color: Highlight;
+    border-color: ButtonText;
+  }
+}

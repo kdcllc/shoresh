@@ -17,7 +17,9 @@ export type IconName =
   | 'back'
   | 'trash'
   | 'edit'
-  | 'external';
+  | 'external'
+  | 'keyboard'
+  | 'help';
 
 const PATHS: Record<IconName, string[]> = {
   words: ['M5 4h14v16H5z', 'M8.5 9h7', 'M8.5 13h7', 'M8.5 17h4'],
@@ -36,6 +38,8 @@ const PATHS: Record<IconName, string[]> = {
   trash: ['M4 7h16', 'M9 7V4h6v3', 'M6 7l1 13h10l1-13', 'M10 11v5', 'M14 11v5'],
   edit: ['M4 20l1-4L16 5l3 3L8 19z', 'M14 7l3 3'],
   external: ['M14 4h6v6', 'M20 4l-9 9', 'M18 14v6H4V6h6'],
+  keyboard: ['M3 6h18v12H3z', 'M7 10h.01', 'M11 10h.01', 'M15 10h.01', 'M7 14h10'],
+  help: ['M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', 'M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7', 'M12 16.5h.01'],
 };
 
 export function Icon({ name, size = 24, className }: { name: IconName; size?: number; className?: string }) {

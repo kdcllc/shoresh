@@ -4,6 +4,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
+import { useHebrewKeyboard } from '../../components/useHebrewKeyboard';
 import { useToast } from '../../components/Toast';
 import { useUnsavedGuard } from '../../components/useUnsavedGuard';
 import { addWord, updateWord } from '../../data/db';
@@ -179,6 +180,53 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
   const englishRef = useRef<HTMLInputElement>(null);
   const rootRef = useRef<HTMLInputElement>(null);
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  const rootBlurTimer = useRef<number | undefined>(undefined);
+  const hebrewKeyboard = useHebrewKeyboard({
+    fieldRef: hebrewRef,
+    value: state.hebrew,
+    onChange: (value) => set('hebrew', value),
+    label: 'Hebrew',
+  });
+  const rootKeyboard = useHebrewKeyboard({
+    fieldRef: rootRef,
+    value: state.root,
+    onChange: (value) => set('root', value),
+    label: 'Root',
+  });
+
+  // Leaving the Root field counts only when focus has settled elsewhere. The keyboard's own blur and
+  // refocus is not leaving, and neither is a pointer press on its button (Safari does not
+  // focus a pressed button). That press is remembered for one press only. Tabbing to the keyboard
+  // button still counts as leaving, as it always moved focus away.
+  const pressOnKeyboard = useRef(false);
+  const pressTimer = useRef<number | undefined>(undefined);
+  function startPress() {
+    pressOnKeyboard.current = true;
+    window.clearTimeout(pressTimer.current);
+  }
+  useEffect(() => {
+    // The click comes after mouseup, so the flag is cleared one tick later.
+    const end = () => {
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = window.setTimeout(() => {
+        pressOnKeyboard.current = false;
+      }, 0);
+    };
+    window.addEventListener('mouseup', end, true);
+    return () => {
+      window.removeEventListener('mouseup', end, true);
+      window.clearTimeout(pressTimer.current);
+      window.clearTimeout(rootBlurTimer.current);
+    };
+  }, []);
+  function onRootBlur() {
+    const pressed = pressOnKeyboard.current;
+    window.clearTimeout(rootBlurTimer.current);
+    rootBlurTimer.current = window.setTimeout(() => {
+      if (pressed || document.activeElement === rootRef.current) return;
+      setRootTouched(true);
+    }, 0);
+  }
 
   const dirty = !sameState(state, base);
   const { guard, allowNext } = useUnsavedGuard(dirty);
@@ -371,21 +419,26 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
             <label htmlFor={f('hebrew')}>Hebrew</label>
             <span className="required-mark">(required)</span>
           </div>
-          <input
-            id={f('hebrew')}
-            ref={hebrewRef}
-            aria-label="Hebrew"
-            className="he-input"
-            dir="rtl"
-            lang="he"
-            required
-            aria-required="true"
-            autoComplete="off"
-            aria-invalid={fieldErrors.hebrew !== undefined}
-            aria-describedby={fieldErrors.hebrew ? f('hebrew-error') : undefined}
-            value={state.hebrew}
-            onChange={(e) => set('hebrew', e.target.value)}
-          />
+          <div className="kb-row">
+            <input
+              id={f('hebrew')}
+              ref={hebrewRef}
+              inputMode={hebrewKeyboard.inputMode}
+              aria-label="Hebrew"
+              className="he-input"
+              dir="rtl"
+              lang="he"
+              required
+              aria-required="true"
+              autoComplete="off"
+              aria-invalid={fieldErrors.hebrew !== undefined}
+              aria-describedby={fieldErrors.hebrew ? f('hebrew-error') : undefined}
+              value={state.hebrew}
+              onChange={(e) => set('hebrew', e.target.value)}
+            />
+            {hebrewKeyboard.toggle}
+          </div>
+          {hebrewKeyboard.panel}
           {fieldErrors.hebrew && (
             <p id={f('hebrew-error')} className="error">
               {fieldErrors.hebrew}
@@ -498,20 +551,33 @@ export function WordForm({ word, onCancel, onSaved }: WordFormProps = {}) {
 
             <div className="field">
               <label htmlFor={f('root')}>Root</label>
-              <input
-                id={f('root')}
-                ref={rootRef}
-                aria-label="Root"
-                className="he-input"
-                dir="rtl"
-                lang="he"
-                autoComplete="off"
-                aria-invalid={showRootError}
-                aria-describedby={showRootError ? f('root-error') : undefined}
-                value={state.root}
-                onChange={(e) => set('root', e.target.value)}
-                onBlur={() => setRootTouched(true)}
-              />
+              <div className="kb-row">
+                <input
+                  id={f('root')}
+                  ref={rootRef}
+                  inputMode={rootKeyboard.inputMode}
+                  aria-label="Root"
+                  className="he-input"
+                  dir="rtl"
+                  lang="he"
+                  autoComplete="off"
+                  aria-invalid={showRootError}
+                  aria-describedby={showRootError ? f('root-error') : undefined}
+                  value={state.root}
+                  onChange={(e) => set('root', e.target.value)}
+                  onBlur={onRootBlur}
+                />
+                <span
+                  className="kb-btn"
+                  onMouseDown={(e) => {
+                    startPress();
+                    e.preventDefault();
+                  }}
+                >
+                  {rootKeyboard.toggle}
+                </span>
+              </div>
+              {rootKeyboard.panel}
               {showRootError && (
                 <p id={f('root-error')} className="error" role="alert">
                   {ROOT_ERROR}

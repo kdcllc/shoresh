@@ -20,6 +20,7 @@ import {
 import { Link } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
 import { ProgressBar } from '../../components/ProgressBar';
+import { useHebrewKeyboard } from '../../components/useHebrewKeyboard';
 import { useUnsavedGuard } from '../../components/useUnsavedGuard';
 import { api, ApiError } from '../../data/apiClient';
 import { planImport, saveImport } from '../../data/importWords';
@@ -28,6 +29,7 @@ import { parseImport } from '../../domain/importParse';
 import { useBusy } from '../../state/appUpdate';
 import { isHebrewQuery, normalizeQuery, toTsv } from '../../domain/pealim';
 import { formatRoot, parseRoot } from '../../domain/roots';
+import './words.css';
 
 /** Most words looked up in one go. */
 export const MAX_LOOKUP_WORDS = 20;
@@ -99,12 +101,13 @@ export function useFocusFollow(): { start(): void; arrive(): boolean } {
     const mine = {
       movedOn: false,
       forget() {
-        for (const type of USES) document.removeEventListener(type, onUse, true);
+        for (const type of USES) window.removeEventListener(type, onUse, true);
         work.current = null;
       },
     };
-    // Capture: the click that starts the work is already past that phase, so it does not count.
-    for (const type of USES) document.addEventListener(type, onUse, true);
+    // Capture, on window: a tap on the keyboard is stopped there, before it reaches document.
+    // The click that starts the work is already past that phase, so it does not count.
+    for (const type of USES) window.addEventListener(type, onUse, true);
     work.current = mine;
   }, []);
 
@@ -719,6 +722,14 @@ export function PealimLookup({
   const inputId = useId();
   const errorId = `${inputId}-error`;
   const addRef = useRef<HTMLButtonElement>(null);
+  const queryRef = useRef<HTMLTextAreaElement>(null);
+  const keyboard = useHebrewKeyboard({
+    fieldRef: queryRef,
+    value: query,
+    onChange: lookup.setQuery,
+    label: 'Words to look up',
+    multiline: true,
+  });
   const statusRef = useRef<HTMLParagraphElement>(null);
   const { start, arrive } = useFocusFollow();
 
@@ -753,16 +764,22 @@ export function PealimLookup({
 
       <div className="field">
         <label htmlFor={inputId}>Words to look up</label>
-        <textarea
-          id={inputId}
-          dir="auto"
-          rows={3}
-          value={query}
-          aria-invalid={queryError !== null || undefined}
-          aria-describedby={queryError !== null ? errorId : undefined}
-          onChange={(e) => lookup.setQuery(e.target.value)}
-          onKeyDown={onKeyDown}
-        />
+        <div className="kb-row">
+          <textarea
+            id={inputId}
+            ref={queryRef}
+            inputMode={keyboard.inputMode}
+            dir="auto"
+            rows={3}
+            value={query}
+            aria-invalid={queryError !== null || undefined}
+            aria-describedby={queryError !== null ? errorId : undefined}
+            onChange={(e) => lookup.setQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          {keyboard.toggle}
+        </div>
+        {keyboard.panel}
         {queryError !== null && (
           <p id={errorId} className="error" role="alert">
             {queryError}

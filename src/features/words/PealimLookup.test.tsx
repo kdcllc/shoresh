@@ -448,6 +448,25 @@ describe('what a stopped or long wait does', () => {
     });
     expect(screen.getByRole('textbox', { name: 'Paste words' })).toHaveFocus();
   });
+
+  it('keeps focus in the box when a keyboard key is tapped while words are being added', async () => {
+    await renderLookup();
+    await typeAndLookUp('dog');
+    await advance(10_000);
+    fireEvent.click(screen.getByRole('button', { name: 'Hebrew keyboard: Words to look up' }));
+    box().focus();
+    // Saving uses the database, which needs real time.
+    vi.useRealTimers();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Add 1 word' }));
+      // A tap on a key counts as moving on, although the keyboard stops it before `document`.
+      fireEvent.click(screen.getByRole('button', { name: 'bet' }));
+    });
+    // The words were added, and focus did not follow them to the link.
+    expect(await screen.findByText(/^Added 1 word\./)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Start review' })).not.toHaveFocus();
+    expect(box()).toHaveFocus();
+  });
 });
 
 describe('sharing the server with other learners', () => {
