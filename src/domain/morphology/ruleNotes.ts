@@ -169,4 +169,39 @@ export const RULE_NOTES: Record<RuleId, RuleNote> = {
     text: 'A few verbs that start with א are spelled without ו in the future, so תֹּאכַל has no ו even though it is said "tokhal".',
     example: 'תֹּאכַל',
   },
+  'noun.construct': {
+    title: '"Book of"',
+    text: 'This is the form of a noun that stands right before another noun: the first word in "book of stories". Many nouns do not change here.',
+    example: 'סֵפֶר',
+  },
+  'noun.construct_t': {
+    title: 'Final ה becomes ת',
+    text: 'A noun that ends in ה with an "a" sound gets a ת in its place, before another noun and before an ending.',
+    example: 'טוֹבָתִי',
+  },
+  'noun.construct_plural': {
+    title: '"Books of"',
+    text: 'Before another noun, the plural ending ־ִים becomes ־ֵי. The plural ending ־וֹת stays.',
+    example: 'סִפְרֵי',
+  },
+  'noun.owner': {
+    title: 'The ending shows the owner',
+    text: 'A short ending on the noun says whose it is. Everyday speech often uses a separate word for this, such as שֶׁלִּי for "my".',
+    example: 'סִפְרִי',
+  },
+  'noun.owner_plural': {
+    title: 'The י shows more than one',
+    text: 'After a plural noun, the endings are written with a י, so "my books" and "my book" do not sound the same.',
+    example: 'סְפָרַי',
+  },
+  'noun.vowels_change': {
+    title: 'Vowels inside change',
+    text: 'The ending or the next noun takes the stress, so vowels earlier in the word get shorter or change.',
+    example: 'דְּבָרִי',
+  },
+  'noun.form_stored': {
+    title: 'From a fixed list',
+    text: 'This noun does not fully follow the rules, so part of the form comes from a fixed list in Shoresh.',
+    example: 'מַתְּנַת',
+  },
 };

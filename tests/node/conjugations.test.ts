@@ -236,13 +236,20 @@ describe('RULE_NOTES examples', () => {
 
   const entries = Object.entries(RULE_NOTES).filter(([id]) => !id.startsWith('noun.'));
 
-  it('treats every rule except the three noun rules as a verb example', () => {
+  it('treats every rule except the ten noun rules as a verb example', () => {
     expect(Object.keys(RULE_NOTES).filter((id) => id.startsWith('noun.')).sort()).toEqual([
       'noun.action',
+      'noun.construct',
+      'noun.construct_plural',
+      'noun.construct_t',
+      'noun.form_stored',
+      'noun.owner',
+      'noun.owner_plural',
       'noun.pattern_hint',
       'noun.regular_action',
+      'noun.vowels_change',
     ]);
-    expect(entries).toHaveLength(Object.keys(RULE_NOTES).length - 3);
+    expect(entries).toHaveLength(Object.keys(RULE_NOTES).length - 10);
   });
 
   it.each(entries.map(([id, note]) => [id, note.example] as const))('%s: the example is a built form or listed with a reason', (id, example) => {

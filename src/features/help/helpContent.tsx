@@ -1,6 +1,6 @@
 // The lessons of the Help page. Every example word is built by the engine (`conjugate`,
 // `buildNouns`) from a built-in root or a root of the research table; nothing is typed by hand
-// except binyan names, pattern names, roots, single letters and the notes of RULE_NOTES.
+// except binyan names, pattern names, roots, single letters, NOUN_FORM_EXAMPLES and the notes of RULE_NOTES.
 // Hebrew goes through HebrewText (MixedText for text that mixes Hebrew and English).
 
 import type { ReactNode } from 'react';
@@ -29,6 +29,18 @@ export interface HelpLesson {
 
 /** The longest a part of a lesson may be, in words. */
 export const MAX_PART_WORDS = 80;
+
+/** The words of the lesson on noun forms, typed by hand: two of them are phrases, which the engine does not build. */
+export const NOUN_FORM_EXAMPLES = {
+  book: 'סֵפֶר',
+  books: 'סְפָרִים',
+  booksOf: 'סִפְרֵי',
+  pupilsBooks: 'סִפְרֵי הַתַּלְמִיד',
+  myBook: 'סִפְרִי',
+  theBookOfMine: 'הַסֵּפֶר שֶׁלִּי',
+  thing: 'דָּבָר',
+  thingOf: 'דְּבַר',
+} as const;
 
 /** A form from the engine; empty when the engine has none. */
 export function formOf(root: string, binyan: Binyan, slot: FormSlot): string {
@@ -361,6 +373,57 @@ export const HELP_LESSONS: readonly HelpLesson[] = [
             </p>
             <Example>
               From <Root root="כתב" />: <HebrewText text={nounOf('כתב', 'miccac')} /> (a letter) and <HebrewText text={nounOf('כתב', 'cocec.doer')} /> (a writer).
+            </Example>
+          </>
+        ),
+      },
+    ],
+  },
+  {
+    id: 'noun-forms',
+    title: '“Book of” and “my book”',
+    parts: [
+      {
+        id: 'forms-1',
+        title: '“Book of”',
+        body: (
+          <>
+            <p>
+              To say "the pupil's books", Hebrew puts two nouns in a row: "books of the pupil". The first noun changes to its "of" form, called the construct form. The word "the" goes only on the second noun.
+            </p>
+            <Example>
+              <HebrewText text={NOUN_FORM_EXAMPLES.books} /> (books) becomes <HebrewText text={NOUN_FORM_EXAMPLES.booksOf} />, as in <HebrewText text={NOUN_FORM_EXAMPLES.pupilsBooks} /> (the pupil's books).
+            </Example>
+          </>
+        ),
+      },
+      {
+        id: 'forms-2',
+        title: '“My book”',
+        body: (
+          <>
+            <p>
+              A short ending on a noun can say whose it is: my, your, his, her, our or their.
+            </p>
+            <Example>
+              <HebrewText text={NOUN_FORM_EXAMPLES.book} /> (book) becomes <HebrewText text={NOUN_FORM_EXAMPLES.myBook} /> (my book).
+            </Example>
+            <p>
+              You meet these endings mostly in writing. In everyday speech people often say <HebrewText text={NOUN_FORM_EXAMPLES.theBookOfMine} /> instead, which also means "my book".
+            </p>
+          </>
+        ),
+      },
+      {
+        id: 'forms-3',
+        title: 'The vowels can change',
+        body: (
+          <>
+            <p>
+              In both kinds of forms the vowels inside the word often change, while the root letters stay. So learn the common ones as words of their own.
+            </p>
+            <Example>
+              <HebrewText text={NOUN_FORM_EXAMPLES.thing} /> (thing) becomes <HebrewText text={NOUN_FORM_EXAMPLES.thingOf} /> (thing of).
             </Example>
           </>
         ),

@@ -17,6 +17,7 @@ import { conjugate } from '../../domain/morphology/conjugate';
 import { defaultFacts } from '../../domain/morphology/rootClass';
 import { buildNouns } from '../../domain/morphology/nouns';
 import { matchNoun, matchVerb, nounQueries, sameSpelling, verbQueries } from '../../domain/morphology/pealimMatch';
+import { nounFormEnglish, type NounFormSlot } from '../../domain/morphology/nounForms';
 import type { Conjugation, FactName, FormSlot, NounFacts, VerbFacts } from '../../domain/morphology/types';
 import { toTsv } from '../../domain/pealim';
 import { BINYANIM, formatRoot, parseRoot, pealimSearchUrl } from '../../domain/roots';
@@ -27,6 +28,7 @@ import { seedInput } from '../roots/RootPage';
 import { BinyanList, type BinyanItem } from './BinyanList';
 import { ConjugationTable } from './ConjugationTable';
 import { FactNotice, type FactValue } from './FactNotice';
+import { formsOfNoun, type InflectedNoun } from './NounForms';
 import { NounList, type NounRow } from './NounList';
 import { WordStatus } from './WordStatus';
 import { bestMatch, labelOf, type Match, type View } from './wordLabels';
@@ -254,22 +256,14 @@ export function BuildPage() {
   const manyChecked = progress.total > 1;
   const runCheck = (items: CheckItem[]) => void check(items);
 
-  async function onAdd(view: View) {
-    if (learnerId === undefined || root === null || adding !== null) return;
-    setAdding(view.id);
+  /** Saves one word; `save` gives how many words were added. `id` names the status that shows the outcome. */
+  async function saveOne(id: string, hebrew: string, save: (learnerId: string) => Promise<number>) {
+    if (learnerId === undefined || adding !== null) return;
+    setAdding(id);
     setAddFailed(null);
     try {
-      let hebrew: string;
-      let added = 1;
-      if (view.seed) {
-        hebrew = view.seed.hebrew;
-        await addWord(learnerId, seedInput(view.seed, root));
-      } else if (view.match) {
-        hebrew = view.match.entry.hebrew;
-        const rows = await planImport(learnerId, parseImport(toTsv([view.match.entry])).rows, { distinguishNiqqud: true });
-        added = (await saveImport(learnerId, rows, 'Pealim', { distinguishNiqqud: true })).added;
-      } else return;
-      focusAfter.current = view.id;
+      const added = await save(learnerId);
+      focusAfter.current = id;
       // Learned at once: until the list is read again, a second tap must not find the button.
       if (added > 0) setOwned((prev) => (prev?.learnerId === learnerId ? { ...prev, hebrews: [...prev.hebrews, hebrew] } : prev));
       toast.show(
@@ -283,11 +277,44 @@ export function BuildPage() {
       );
       setReload((n) => n + 1);
     } catch {
-      setAddFailed(view.id);
+      setAddFailed(id);
     } finally {
       setAdding(null);
     }
   }
+
+  async function onAdd({ id, seed, match }: View) {
+    if (root === null) return;
+    if (seed) {
+      await saveOne(id, seed.hebrew, async (learner) => {
+        await addWord(learner, seedInput(seed, root));
+        return 1;
+      });
+    } else if (match) {
+      await saveOne(id, match.entry.hebrew, async (learner) => {
+        const rows = await planImport(learner, parseImport(toTsv([match.entry])).rows, { distinguishNiqqud: true });
+        return (await saveImport(learner, rows, 'Pealim', { distinguishNiqqud: true })).added;
+      });
+    }
+  }
+
+  async function onAddForm(id: string, noun: InflectedNoun, slot: NounFormSlot) {
+    const hebrew = noun.forms.forms[slot]?.hebrew;
+    if (root === null || hebrew === undefined) return;
+    await saveOne(id, hebrew, async (learner) => {
+      await addWord(learner, { hebrew, english: nounFormEnglish(slot, noun.english), partOfSpeech: 'noun', gender: noun.gender, root, tags: [] });
+      return 1;
+    });
+  }
+
+  /** Whether the learner's words have been read. */
+  const ready = owned !== null && owned.learnerId === learnerId;
+  const findNoun =
+    (row: NounRow) =>
+    (r: PealimResult): Match | null => {
+      const entry = row.candidate ? matchNoun(row.candidate, r) : null;
+      return entry ? { entry, spelling: 'same' } : null;
+    };
 
   const status = (id: string, kind: 'verb' | 'noun', seed: SeedWord | undefined, find: (r: PealimResult) => Match | null, extra?: ReactNode): ReactNode => {
     const view: View = { id, match: bestMatch(checks[id], find), ...(seed ? { seed } : {}), ...(checks[id] ? { check: checks[id] } : {}) };
@@ -297,7 +324,7 @@ export function BuildPage() {
         view={view}
         kind={kind}
         irregular={kind === 'verb' && conj?.facts.irregular !== undefined}
-        ready={owned !== null && owned.learnerId === learnerId}
+        ready={ready}
         owned={isOwned}
         adding={adding}
         addFailed={addFailed}
@@ -480,15 +507,12 @@ export function BuildPage() {
               onChange={(n, v) => setFact('nouns', n, v)}
             />
             <NounList
+              key={root}
               rows={nounRows}
               notBuilt={nouns?.notBuilt ?? []}
-              status={(row, extra) =>
-                status(row.id, 'noun', row.builtIn, (r) => {
-                  const c = row.candidate;
-                  const entry = c ? matchNoun(c, r) : null;
-                  return entry ? { entry, spelling: 'same' } : null;
-                }, extra)
-              }
+              status={(row, extra) => status(row.id, 'noun', row.builtIn, findNoun(row), extra)}
+              formsOf={(row) => formsOfNoun(row, bestMatch(checks[row.id], findNoun(row))?.entry ?? null)}
+              saving={{ ready, owned: isOwned, adding, addFailed, onAdd: (id, noun, slot) => void onAddForm(id, noun, slot) }}
             />
           </TabPanel>
         </>

@@ -10,6 +10,15 @@ import { db } from '../../data/db';
 import type { PealimResult } from '../../domain/api';
 import { BINYANIM } from '../../domain/roots';
 
+// Small fixed forms, so these checks do not depend on the engine.
+vi.mock('../../domain/morphology/nounForms', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../domain/morphology/nounForms')>()),
+  inflectNoun: ({ hebrew }: { hebrew: string }) =>
+    hebrew === 'סֵפֶר'
+      ? { plural: 'סְפָרִים', forms: { 's.construct': { hebrew: 'סֵפֶר', rules: ['strong.template'] }, 's.1s': { hebrew: 'סִפְרִי', rules: ['strong.template'] }, 'p.1s': { hebrew: 'סְפָרַי', rules: ['strong.template'] } } }
+      : null,
+}));
+
 const lookUp = vi.hoisted(() => vi.fn<(word: string) => Promise<PealimResult>>());
 
 vi.mock('../../data/apiClient', async (importOriginal) => {
@@ -183,8 +192,14 @@ describe('every /help# address the app uses', () => {
       await user.click(await screen.findByRole('button', { name: /Shoresh guessed/ }));
     });
 
+    await collect(`/build?root=${encodeURIComponent('ספר')}`, async (user) => {
+      await user.click(await screen.findByRole('tab', { name: 'Nouns' }));
+      await user.click(await screen.findByRole('button', { name: /^Forms:/ }));
+      await screen.findByRole('link', { name: 'How these forms work' });
+    });
+
     expect([...used].sort()).toEqual(
-      [...BINYANIM.map((b) => `binyan-${b.id}`), 'build-a-word', 'noun-patterns', 'weak-roots', 'what-is-a-root'].sort(),
+      [...BINYANIM.map((b) => `binyan-${b.id}`), 'build-a-word', 'noun-forms', 'noun-patterns', 'weak-roots', 'what-is-a-root'].sort(),
     );
 
     await renderApp('/help');

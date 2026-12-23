@@ -107,7 +107,14 @@ export type RuleId =
   | 'noun.action'
   | 'noun.pattern_hint'
   | 'noun.regular_action'
-  | 'spelling.no_vav';
+  | 'spelling.no_vav'
+  | 'noun.construct'
+  | 'noun.construct_t'
+  | 'noun.construct_plural'
+  | 'noun.owner'
+  | 'noun.owner_plural'
+  | 'noun.vowels_change'
+  | 'noun.form_stored';
 
 /** One built verb form with the rules that shaped it. */
 export interface VerbForm {

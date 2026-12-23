@@ -82,13 +82,40 @@ this much:
   not return also gets **Not found on Pealim**. A word that was not found is never called wrong
   or non-existent.
 
+### Forms of a noun
+
+On the Nouns tab, a noun card can open the noun's construct form ("book of") and its forms with a
+possessive ending ("my book"). `src/domain/morphology/nounForms.ts` builds them, and
+`src/features/build/NounForms.tsx` shows them.
+
+- **Slots** (`NOUN_FORM_SLOTS`): `s.` for the singular noun and `p.` for the plural noun, each with
+  `construct` and ten owners (`1s`, `2ms`, `2fs`, `3ms`, `3fs`, `1p`, `2mp`, `2fp`, `3mp`, `3fp`).
+  A form the noun lacks is left out.
+- **English labels** (`nounFormEnglish`): made from the noun's own English, like "my book".
+- **Which nouns**: a built-in noun, and a built noun after Pealim lists it as a noun. Adjectives and
+  words that are not confirmed get no forms. A noun whose shape the engine has no rule for
+  (`inflectNoun` returns null) gets no button.
+- **What is claimed**: the forms are built by rule. For a noun found on Pealim, Pealim confirms the
+  noun; its forms are not checked one by one, and the screen says so. Opening the forms sends
+  nothing.
+- **Add** saves one form as a word of its own (`noun`, the page's root, the noun's gender), with its
+  own two review cards.
+
 ### Proofreading file
 
 `tests/fixtures/conjugations.tsv` has one row per form. The owners proofread it (the last column
 is empty or `yes`), and `tests/node/conjugations.test.ts` holds the engine to it. Its forms were
 written from the project's research tables and standard grammar, not from the engine's output.
-Some were checked against Pealim, and no dictionary table is copied. To correct a form, fix the
+All of them were compared with Pealim on 2026-12-23 (one was wrong: the command form of מדד), and
+no dictionary table is copied. That is not the owners' proofreading. To correct a form, fix the
 file first, then the engine.
+
+`tests/fixtures/noun-forms.tsv` does the same for the built-in nouns: the forms that show every
+stem of a noun, held by `tests/node/nounForms.test.ts`. It was written from the engine
+after its forms were compared with Pealim on 2026-12-23. Pealim has no noun page for גֵּר, הַקְטָנָה,
+מְגוּרִים, מַרְאֶה, מְשׁוֹרֵר, נָתוּן, עוֹבֵד, עוֹזֵר and קוֹרֵא, and only part of the forms of דּוֹבֵר and מִקְרָא
+or of the plural of מַעְבָּדָה and שִׂמְחָה, so those follow the rules alone and need the owners' eye.
+"Her" and "his" of a noun in ־ֶה follow Pealim (מִבְנוֹ, not the formal מִבְנֵהוּ).
 
 ## Rendering
 

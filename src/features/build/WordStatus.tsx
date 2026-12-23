@@ -4,6 +4,14 @@ import type { ReactNode } from 'react';
 import { HebrewText } from '../../components/HebrewText';
 import { labelOf, type View } from './wordLabels';
 
+export function AddFailure() {
+  return (
+    <p className="error" role="alert">
+      Could not add this word. Try again.
+    </p>
+  );
+}
+
 export function WordStatus({
   view, kind, irregular, ready, owned, adding, addFailed, running, extra, choices, hideFailure, quiet, onCheck, onAdd,
 }: {
@@ -85,11 +93,7 @@ export function WordStatus({
         )}
         {extra}
       </div>
-      {addFailed === view.id && (
-        <p className="error" role="alert">
-          Could not add this word. Try again.
-        </p>
-      )}
+      {addFailed === view.id && <AddFailure />}
     </div>
   );
 }
