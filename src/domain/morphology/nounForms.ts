@@ -5,6 +5,7 @@
 
 import type { Gender } from '../types';
 import { parseCells, renderCells, spellCells, type Cell, type Vowel } from './letters';
+import { plainSpelling } from './plainSpelling';
 import type { RuleId } from './types';
 
 /** The owners a possessive ending can name, in display order. */
@@ -21,6 +22,8 @@ export const NOUN_FORM_SLOTS: readonly NounFormSlot[] = (['s', 'p'] as const).fl
 
 export interface NounForm {
   hebrew: string;
+  /** The everyday spelling, without niqqud. */
+  plain: string;
   /** The rules that shaped it; never empty. */
   rules: [RuleId, ...RuleId[]];
 }
@@ -310,13 +313,13 @@ const STORED: Readonly<Record<string, StoredStems>> = {
   רָצוֹן: { ending: 'ot' },
   שָׁלוֹם: { ending: 'ot' },
   מַזְלֵג: { ending: 'ot' },
-  קוֹדֶשׁ: { plural: 'קֳדָשׁ', pluralHeavy: 'קָדְשׁ' },
-  שׁוֹרֶשׁ: { plural: 'שֳׁרָשׁ', pluralHeavy: 'שָׁרְשׁ' },
+  קוֹדֶשׁ: { plural: 'קֳדָשׁ', pluralHeavy: 'ק\u05C7דְשׁ' },
+  שׁוֹרֶשׁ: { plural: 'שֳׁרָשׁ', pluralHeavy: 'שׁ\u05C7רְשׁ' },
   שְׁתִיָּה: { plural: null },
   שְׁאֵלוֹן: { ending: 'im' },
   עֶזְרָה: { plural: null },
   בַּנַּאי: { construct: 'בַּנַּאי', light: 'בַּנָּא', heavy: 'בַּנַּאי', plural: 'בַּנָּא' },
-  יוֹפִי: { construct: 'יוֹפִי', light: 'יָפְי', plural: null },
+  יוֹפִי: { construct: 'יוֹפִי', light: 'י\u05C7פְי', plural: null },
   מֵידָע: { plural: null },
   טוּב: { plural: null },
 };
@@ -365,13 +368,15 @@ function attach(stem: readonly Cell[], [vowel, ...rest]: Ending): Cell[] {
 }
 
 /** Spells a form. `heard` puts the dot in the last ה of "her", which the spelling pass takes for a doubled letter. */
-function write(cells: readonly Cell[], heard = false): { hebrew: string; hataf: boolean } {
+function write(cells: readonly Cell[], heard = false): { hebrew: string; plain: string; hataf: boolean } {
   const spelled = spellCells(cells);
-  // The short "o" is written with the ordinary qamatz, as everywhere in the app.
-  for (const cell of spelled.cells) if (cell.vowel === 'qamatzQatan') cell.vowel = 'qamatz';
   const last = spelled.cells[spelled.cells.length - 1];
   if (heard && last) last.dagesh = true;
-  return { hebrew: renderCells(spelled.cells), hataf: spelled.rules.includes('guttural.hataf') };
+  // Before the short "o" loses its own sign: it is written with ו without niqqud (כתובתי).
+  const plain = plainSpelling(renderCells(spelled.cells));
+  // The short "o" is written with the ordinary qamatz, as everywhere in the app.
+  for (const cell of spelled.cells) if (cell.vowel === 'qamatzQatan') cell.vowel = 'qamatz';
+  return { hebrew: renderCells(spelled.cells), plain, hataf: spelled.rules.includes('guttural.hataf') };
 }
 
 /** The vowels before the last letter, to see whether a stem still sounds like the noun. */
@@ -409,12 +414,17 @@ function build(noun: NounToInflect): NounForms | null {
   const own = inner(cells);
   const feminine = cells[cells.length - 1]?.letter === 'ה' && cells[cells.length - 2]?.vowel === 'qamatz' && !pluralOnly;
   const forms: NounForms['forms'] = {};
+  // זִכָּרוֹן is written with י, and so are its forms that lose the dot (זיכרון, זיכרונות).
+  const firstI = cells[0]?.vowel === 'hiriq' && cells[1]?.dagesh === true && cells[1].letter !== 'י';
   const put = (slot: NounFormSlot, form: Cell[], stem: readonly Cell[], rules: [RuleId, ...RuleId[]], compare: string, heard = false) => {
-    const { hebrew: text, hataf } = write(form, heard);
+    const { hebrew: text, plain: written, hataf } = write(form, heard);
+    const plain = firstI && form[0]?.vowel === 'hiriq' && written[1] !== 'י' ? `${written.slice(0, 1)}י${written.slice(1)}` : written;
     if (inner(stem) !== compare) rules.push('noun.vowels_change');
     if (hataf) rules.push('guttural.hataf');
     if (stored) rules.push('noun.form_stored');
-    forms[slot] = { hebrew: text, rules };
+    // "My books" and "your (f.) books" are written with two י, so they differ from "books of" and "your (m.) book".
+    const doubled = slot === 'p.1s' ? `${plain}י` : slot === 'p.2fs' ? plain.replace(/ך$/, 'יך') : plain;
+    forms[slot] = { hebrew: text, plain: doubled, rules };
   };
 
   if (stems.construct) {

@@ -36,9 +36,10 @@ words you know into short reading stories.
   check one word, or all words on the open tab, on Pealim, and add a word that is built-in or
   found. A built-in noun, or a noun found on Pealim, also opens its “book of” and “my book”
   forms, each with its reason and an Add button. For a found noun, Pealim confirms the noun, not
-  each of these forms.
+  each of these forms. When a word has more letters in everyday spelling, Build words shows that
+  spelling too (דִּבּוּר is written דיבור).
 - **Help**: short lessons on roots, binyanim, tenses, weak roots, noun patterns, “book of” and
-  “my book”, what the labels mean and typing Hebrew, with a step-by-step lesson that builds words
+  “my book”, what the labels mean, spelling without niqqud and typing Hebrew, with a step-by-step lesson that builds words
   from a root. Help opens from the question mark in the header of every screen once you are in,
   and Roots, a root's page and Build words link to the matching lesson.
 - **Stories**: short Hebrew stories built from your own words, with English under each line

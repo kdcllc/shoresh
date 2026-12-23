@@ -1,12 +1,13 @@
 // The lessons of the Help page. Every example word is built by the engine (`conjugate`,
 // `buildNouns`) from a built-in root or a root of the research table; nothing is typed by hand
-// except binyan names, pattern names, roots, single letters, NOUN_FORM_EXAMPLES and the notes of RULE_NOTES.
+// except binyan names, pattern names, roots, single letters, NOUN_FORM_EXAMPLES, PLAIN_EXAMPLE and the notes of RULE_NOTES.
 // Hebrew goes through HebrewText (MixedText for text that mixes Hebrew and English).
 
 import type { ReactNode } from 'react';
 import { HebrewText } from '../../components/HebrewText';
 import { conjugate } from '../../domain/morphology/conjugate';
 import { buildNouns } from '../../domain/morphology/nouns';
+import { plainNounSpelling } from '../../domain/morphology/plainSpelling';
 import type { FormSlot } from '../../domain/morphology/types';
 import { BINYANIM, formatRoot } from '../../domain/roots';
 import type { Binyan } from '../../domain/types';
@@ -29,6 +30,9 @@ export interface HelpLesson {
 
 /** The longest a part of a lesson may be, in words. */
 export const MAX_PART_WORDS = 80;
+
+/** The word of the lesson on spelling without niqqud. */
+export const PLAIN_EXAMPLE = 'דִּבּוּר';
 
 /** The words of the lesson on noun forms, typed by hand: two of them are phrases, which the engine does not build. */
 export const NOUN_FORM_EXAMPLES = {
@@ -458,6 +462,28 @@ export const HELP_LESSONS: readonly HelpLesson[] = [
     ],
   },
   {
+    id: 'plain-spelling',
+    title: 'Spelling without niqqud',
+    parts: [
+      {
+        id: 'plain-1',
+        body: (
+          <>
+            <p>
+              Books, signs and messages in Hebrew mostly leave niqqud out. To keep words easy to read, they often add the letters <HebrewText text="ו" /> and <HebrewText text="י" /> for some of the missing vowels.
+            </p>
+            <Example>
+              <HebrewText text={PLAIN_EXAMPLE} /> (speech) is written <HebrewText text={plainNounSpelling(PLAIN_EXAMPLE)} />.
+            </Example>
+            <p>
+              Build words also shows this spelling next to a word when its letters differ. If you hide niqqud in Settings, Build words shows only this spelling.
+            </p>
+          </>
+        ),
+      },
+    ],
+  },
+  {
     id: 'hebrew-keyboard',
     title: 'Typing Hebrew',
     parts: [
@@ -472,6 +498,15 @@ export const HELP_LESSONS: readonly HelpLesson[] = [
               While the keyboard is open, your phone's own keyboard stays hidden. You do not need niqqud to search or to type a root.
             </p>
           </>
+        ),
+      },
+      {
+        id: 'keyboard-2',
+        title: <>The two dots of <HebrewText text="ש" /></>,
+        body: (
+          <p>
+            Two of the Niqqud keys show <HebrewText text="ש" /> with a dot. They add only the dot, not the letter. Type <HebrewText text="ש" /> first, then the dot: on the right for "sh", on the left for "s".
+          </p>
         ),
       },
     ],

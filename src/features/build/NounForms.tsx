@@ -3,10 +3,11 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { HebrewText } from '../../components/HebrewText';
 import type { PealimEntry } from '../../domain/api';
 import { inflectNoun, nounFormEnglish, NOUN_FORM_SLOTS, type NounForms as Forms, type NounFormSlot } from '../../domain/morphology/nounForms';
+import { plainNounSpelling } from '../../domain/morphology/plainSpelling';
 import type { Gender } from '../../domain/types';
+import { BuiltHebrew, PlainLine } from './BuiltHebrew';
 import { RuleNotes } from './ConjugationTable';
 import type { NounRow } from './NounList';
 import { AddFailure } from './WordStatus';
@@ -48,14 +49,14 @@ const formId = (rowId: string, slot: NounFormSlot) => `${rowId}:${slot}`;
 export interface NounFormSaving {
   /** Whether the learner's words have been read: until then neither Add nor Learned shows. */
   ready: boolean;
-  owned: (hebrew: string) => boolean;
+  ownedForm: (noun: InflectedNoun, slot: NounFormSlot) => boolean;
   adding: string | null;
   addFailed: string | null;
   onAdd: (id: string, noun: InflectedNoun, slot: NounFormSlot) => void;
 }
 
 export function NounForms({ rowId, noun, saving }: { rowId: string; noun: InflectedNoun; saving: NounFormSaving }) {
-  const { ready, owned, adding, addFailed, onAdd } = saving;
+  const { ready, ownedForm, adding, addFailed, onAdd } = saving;
   const [why, setWhy] = useState<NounFormSlot | null>(null);
   const groups = [
     { prefix: 's.', title: 'Singular', hebrew: noun.hebrew },
@@ -67,17 +68,18 @@ export function NounForms({ rowId, noun, saving }: { rowId: string; noun: Inflec
     if (!form) return null;
     const id = formId(rowId, slot);
     const english = nounFormEnglish(slot, noun.english);
-    const learned = ready && owned(form.hebrew);
+    const learned = ready && ownedForm(noun, slot);
     // Many buttons say the same: each also names its form, on the page and out of sight.
     const name = (
       <span className="visually-hidden">
-        <HebrewText text={form.hebrew} />, {english}
+        <BuiltHebrew text={form.hebrew} plain={form.plain} />, {english}
       </span>
     );
     return (
       <li key={slot} className="noun-form">
         <div className="noun-form-word">
-          <HebrewText text={form.hebrew} className="noun-form-hebrew" />
+          <BuiltHebrew text={form.hebrew} plain={form.plain} className="noun-form-hebrew" />
+          <PlainLine text={form.hebrew} plain={form.plain} />
           <span className="form-who">{english}</span>
         </div>
         <div className="noun-form-actions" id={`status-${id}`} tabIndex={-1}>
@@ -126,7 +128,7 @@ export function NounForms({ rowId, noun, saving }: { rowId: string; noun: Inflec
         return (
           <div key={prefix}>
             <h4 id={headingId}>
-              {title} {hebrew && <HebrewText text={hebrew} />}
+              {title} {hebrew && <BuiltHebrew text={hebrew} plain={plainNounSpelling(hebrew)} />}
             </h4>
             <ul className="noun-form-list" aria-labelledby={headingId}>
               {slots.map(item)}

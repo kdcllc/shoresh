@@ -251,3 +251,10 @@
 .build-page .noun-form .rule-notes {
   margin-block-start: var(--space-3);
 }
+
+/* The spelling without niqqud, beside or under the pointed word. */
+.build-page .plain-line {
+  position: relative;
+  color: var(--muted);
+  font-size: 1.1rem;
+}

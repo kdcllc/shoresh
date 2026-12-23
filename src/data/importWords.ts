@@ -7,7 +7,7 @@ import { addWord, db } from './db';
 import { hasNiqqud, toSearchKey } from '../domain/hebrew';
 import type { ImportRow } from '../domain/importParse';
 import { findSeedWord } from '../domain/seed';
-import type { WordInput } from '../domain/types';
+import type { Word, WordInput } from '../domain/types';
 
 export type ImportStatus = 'new' | 'duplicate' | 'problem';
 
@@ -20,15 +20,17 @@ export interface PlannedRow extends ImportRow {
 export interface ImportOptions {
   /** When true, two vowelled spellings of the same letters are different words. Default false. */
   distinguishNiqqud?: boolean;
+  /** Words of the learner that do not count as already known. Default none. */
+  ignore?: (word: Word) => boolean;
 }
 
 /** The known words of one learner: Hebrew spellings by search key. */
 type Known = Map<string, string[]>;
 
-async function learnerKnown(learnerId: string): Promise<Known> {
+async function learnerKnown(learnerId: string, ignore: ImportOptions['ignore']): Promise<Known> {
   const words = await db.words.where('learnerId').equals(learnerId).toArray();
   const known: Known = new Map();
-  for (const w of words) addKnown(known, w.searchKey, w.hebrew);
+  for (const w of words) if (!ignore?.(w)) addKnown(known, w.searchKey, w.hebrew);
   return known;
 }
 
@@ -91,7 +93,7 @@ export async function planImport(
   options: ImportOptions = {},
 ): Promise<PlannedRow[]> {
   const distinguish = options.distinguishNiqqud === true;
-  const known = await learnerKnown(learnerId);
+  const known = await learnerKnown(learnerId, options.ignore);
   return rows.map((row): PlannedRow => {
     if (row.problem !== undefined) return { ...row, status: 'problem' };
     const key = toSearchKey(row.hebrew);
@@ -118,7 +120,7 @@ export async function saveImport(
   const trimmedSource = source?.trim() ?? '';
   const distinguish = options.distinguishNiqqud === true;
   return db.transaction('rw', db.words, db.reviews, db.outbox, db.settings, async () => {
-    const known = await learnerKnown(learnerId);
+    const known = await learnerKnown(learnerId, options.ignore);
     let added = 0;
     for (const row of rows) {
       if (row.status !== 'new' || row.input === undefined) continue;

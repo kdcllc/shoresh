@@ -21,7 +21,7 @@ export function WordStatus({
   irregular?: boolean;
   /** Whether the learner's words have been read: until then neither Add nor Learned shows. */
   ready: boolean;
-  owned: (hebrew: string) => boolean;
+  owned: (hebrew: string, english: string) => boolean;
   adding: string | null;
   addFailed: string | null;
   running: boolean;
@@ -38,7 +38,8 @@ export function WordStatus({
 }) {
   const { seed, match, check } = view;
   const hebrew = seed ? seed.hebrew : match?.entry.hebrew;
-  const isLearned = ready && hebrew !== undefined && owned(hebrew);
+  const english = seed ? seed.english : (match?.entry.meaning ?? '');
+  const isLearned = ready && hebrew !== undefined && owned(hebrew, english);
   const canAdd = ready && hebrew !== undefined && !isLearned;
   const label = check?.state === 'done' && !match ? 'Possible word, not confirmed' : labelOf(view);
   return (

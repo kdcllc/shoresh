@@ -66,6 +66,31 @@ binyan and facts about the verb (`types.ts`, `conjugate.ts`). Rules for the buil
 - Known limits are the ones the Help page lists (`src/features/help/helpContent.tsx`, "What the
   rules do not cover").
 
+### Spelling without niqqud
+
+`src/domain/morphology/plainSpelling.ts` turns a pointed word into its everyday spelling
+(דִּבּוּר → דיבור). Build words shows it next to a built word when its letters differ
+from the pointed word. When the learner hides niqqud, Build words shows this spelling alone. Pealim
+searches use it too. Stored words are never changed.
+
+- י is added for "i" in an open syllable or before a doubled letter (דיבור), not before a letter
+  with shva (מכתב).
+- ו is added for "o" and "u", also for the short "o" (כתובתי). In תאכל the silent א stands in for it.
+- A consonant י or ו inside a word is doubled (בניין), except beside a vowel letter and, for י,
+  before a final ה (היה); a י with a dagesh is still doubled there (ספרייה). The ending of a pair
+  is יים (שעתיים), but מים keeps one י.
+- "My books" and "your (f.) books" end in יי and ייך.
+- `plainVerbSpelling` holds the three cases that depend on the binyan: nif'al (להיעזר, but אכנס),
+  the past of hif'il (הכיר) and the past of pi'el (בירך).
+- The short "o" is stored as an ordinary qamatz, so `plainNounSpelling` finds it by its place: a
+  qamatz before a letter with shva (תוכנית).
+
+The built forms were compared with Pealim on 2026-12-23. Known differences: Pealim writes גדלי and
+רחבי for the "of" form of the plurals of גודל and רוחב, where the rule gives גודלי and רוחבי.
+
+A word counts as **Learned** when the learner has it. "Book" and "book of" are often spelled the same
+(סֵפֶר), so there the saved English must match too (`src/domain/learned.ts`).
+
 ### Labels
 
 The label of a built word (`src/features/build/wordLabels.ts`, `WordStatus.tsx`) claims only

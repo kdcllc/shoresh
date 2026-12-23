@@ -3,6 +3,7 @@
 import type { PealimEntry, PealimResult } from '../api';
 import { normalizeFinals, stripNiqqud } from '../hebrew';
 import type { Binyan } from '../types';
+import { clustersOf as readClusters, isOpenConsonant, plainNounSpelling, plainVerbSpelling, type Cluster } from './plainSpelling';
 import type { Conjugation, NounCandidate } from './types';
 
 /** A Pealim verb entry that matches a built verb. */
@@ -13,116 +14,42 @@ export interface VerbMatch {
   spelling: 'same' | 'differs';
 }
 
-const SHVA = 0x05b0;
 const HIRIQ = 0x05b4;
 const TSERE = 0x05b5;
-const QAMATS = 0x05b8;
 const HOLAM = 0x05b9;
 const HOLAM_HASER = 0x05ba;
 const QUBUTS = 0x05bb;
 const DAGESH = 0x05bc;
-const QAMATS_QATAN = 0x05c7;
 
 const DIRECTION_MARKS = /[\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/g;
 const CANTILLATION = /[\u0591-\u05AF]/g;
-const HEBREW_LETTER = /[\u05D0-\u05EA]/;
 const APOSTROPHES = /['\u2018\u2019\u02BC\u05F3`\u00B4]/g;
 
-interface Cluster {
-  /** A Hebrew letter, or any other single character. */
-  ch: string;
-  /** The niqqud marks on it, sorted. */
-  marks: number[];
-}
-
-function isLetter(ch: string | undefined): boolean {
-  return ch !== undefined && HEBREW_LETTER.test(ch);
-}
-
-function clustersOf(text: string): Cluster[] {
-  const out: Cluster[] = [];
-  for (const ch of text) {
-    const code = ch.codePointAt(0) ?? 0;
-    const last = out[out.length - 1];
-    const isMark = (code >= 0x05b0 && code <= 0x05bd) || code === 0x05bf || code === 0x05c1 || code === 0x05c2 || code === 0x05c4 || code === 0x05c5 || code === QAMATS_QATAN;
-    if (isMark && last && isLetter(last.ch)) last.marks.push(code === QAMATS_QATAN ? QAMATS : code);
-    else out.push({ ch, marks: [] });
-  }
-  for (const c of out) c.marks.sort((a, b) => a - b);
-  return out;
-}
+/** Clusters with qamats qatan read as qamats: the two are not told apart when spellings are compared. */
+const clustersOf = (text: string): Cluster[] => readClusters(text.replace(/\u05C7/g, '\u05B8'));
 
 function clean(text: string): string {
   return text.replace(DIRECTION_MARKS, '').replace(CANTILLATION, '').replace(/\s+/g, ' ').trim();
-}
-
-const isVowel = (m: number): boolean => (m >= 0x05b1 && m <= QUBUTS) || m === QAMATS_QATAN;
-const hasVowel = (c: Cluster): boolean => c.marks.some(isVowel);
-/** A consonant that carries no vowel and no shva (a dagesh or a shin dot is allowed). */
-const isOpenConsonant = (c: Cluster | undefined): boolean =>
-  c !== undefined && isLetter(c.ch) && !c.marks.some((m) => m >= SHVA && m <= QUBUTS);
-
-/** A ו or י used as a vowel letter, not as a consonant. */
-function isVowelLetter(cl: Cluster[], i: number): boolean {
-  const c = cl[i];
-  if (!c || (c.ch !== 'ו' && c.ch !== 'י')) return false;
-  if (c.marks.length === 0) return true;
-  if (c.ch !== 'ו' || !isOpenConsonant(cl[i - 1])) return false;
-  return c.marks.includes(HOLAM) || c.marks.includes(HOLAM_HASER) || (c.marks.length === 1 && c.marks[0] === DAGESH);
 }
 
 // ---------------------------------------------------------------------------
 // Search spellings
 // ---------------------------------------------------------------------------
 
-function fullSpelling(word: string, nifalInfinitive: boolean): string {
-  const cl = clustersOf(clean(word));
-  let out = '';
-  cl.forEach((c, i) => {
-    out += c.ch;
-    if (!isLetter(c.ch)) return;
-    const next = cl[i + 1];
-    const nextIsLetter = next !== undefined && isLetter(next.ch);
-    const vowelLetter = isVowelLetter(cl, i);
-    // י after hiriq (or after the first tsere of a nif'al infinitive) before a dagesh or vowel;
-    // a following consonant י takes the doubling below instead.
-    const nextCarries = nextIsLetter && (next.marks.includes(DAGESH) || hasVowel(next) || (cl[i + 2]?.ch === 'ו' && isVowelLetter(cl, i + 2)));
-    if (c.marks.includes(HIRIQ) && nextCarries && next.ch !== 'י') out += 'י';
-    else if (nifalInfinitive && i === 1 && cl[0]?.ch === 'ל' && c.marks.includes(TSERE) && nextIsLetter && next.ch !== 'י') out += 'י';
-    // ו after a holam or qubuts that is written without it.
-    if (!vowelLetter && c.ch !== 'ו' && c.ch !== 'א' && (c.marks.includes(HOLAM) || c.marks.includes(QUBUTS)) && next?.ch !== 'ו') out += 'ו';
-    // A consonant י or ו inside a word is doubled unless it sits next to a vowel letter.
-    if (
-      (c.ch === 'י' || c.ch === 'ו') &&
-      !vowelLetter &&
-      i > 0 &&
-      nextIsLetter &&
-      !(c.ch === 'י' && c.marks.includes(HIRIQ)) &&
-      !isVowelLetter(cl, i - 1) &&
-      !isVowelLetter(cl, i + 1)
-    ) {
-      out += c.ch;
-    }
-  });
-  return out.replace(/[\u0591-\u05C7]/g, '');
-}
+/** The everyday spelling, then the letters of the pointed word when they differ. */
+const queriesFor = (plain: string, word: string): string[] => [plain, stripNiqqud(word)].filter((q, i, all) => q !== '' && all.indexOf(q) === i);
 
-function queriesFor(word: string | undefined, nifalInfinitive: boolean): string[] {
-  if (!word) return [];
-  const list = [fullSpelling(word, nifalInfinitive), stripNiqqud(clean(word))];
-  return list.filter((q, i) => q !== '' && list.indexOf(q) === i);
-}
-
-/** The searches to try for a built verb, in order and without repeats; never shown. */
+/** The searches to try for a built verb, in order and without repeats. */
 export function verbQueries(conjugation: Conjugation): string[] {
-  const inf = conjugation.forms.infinitive?.hebrew;
-  const word = inf ?? conjugation.forms.past3ms?.hebrew;
-  return queriesFor(word, inf !== undefined && conjugation.facts.binyan === 'nifal');
+  const slot = conjugation.forms.infinitive ? 'infinitive' : 'past3ms';
+  const word = clean(conjugation.forms[slot]?.hebrew ?? '');
+  return queriesFor(plainVerbSpelling(word, slot, conjugation.facts.binyan), word);
 }
 
-/** The searches to try for a built noun, in order and without repeats; never shown. */
+/** The searches to try for a built noun, in order and without repeats. */
 export function nounQueries(candidate: NounCandidate): string[] {
-  return queriesFor(candidate.singular, false);
+  const word = clean(candidate.singular);
+  return queriesFor(plainNounSpelling(word), word);
 }
 
 // ---------------------------------------------------------------------------

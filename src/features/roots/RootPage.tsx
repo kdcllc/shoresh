@@ -7,7 +7,7 @@ import { HebrewText } from '../../components/HebrewText';
 import { Icon } from '../../components/Icon';
 import { useToast } from '../../components/Toast';
 import { addWord, listWords, wordsByRoot } from '../../data/db';
-import { sameWord } from '../../domain/hebrew';
+import { ownsWord, type OwnedWord } from '../../domain/learned';
 import { BINYANIM, formatRoot, parseRoot, pealimSearchUrl } from '../../domain/roots';
 import { findFamily } from '../../domain/seed';
 import type { PartOfSpeech, SeedWord, VerbForms, Word, WordInput } from '../../domain/types';
@@ -36,8 +36,8 @@ interface Loaded {
   learnerId: string;
   root: string;
   mine: Word[];
-  /** The Hebrew of every word the learner has. */
-  hebrews: string[];
+  /** Every word the learner has. */
+  words: OwnedWord[];
 }
 
 /** The `WordInput` for adding a seed word to the learner's words, without empty fields. */
@@ -122,7 +122,7 @@ export function RootPage() {
           learnerId,
           root,
           mine,
-          hebrews: all.map((w) => w.hebrew),
+          words: all,
         });
     });
     return () => {
@@ -133,8 +133,8 @@ export function RootPage() {
   const family = root === null ? undefined : findFamily(root);
   useEffect(() => {
     if (focusAfter === null || focusDone.current || loaded === null) return;
-    const hebrew = family?.words[focusAfter]?.hebrew ?? '';
-    if (!loaded.hebrews.some((h) => sameWord(h, hebrew))) return;
+    const word = family?.words[focusAfter];
+    if (!word || !ownsWord(loaded.words, word.hebrew, word.english)) return;
     statusRefs.current.get(focusAfter)?.focus();
     focusDone.current = true;
   }, [focusAfter, loaded, family]);
@@ -164,7 +164,7 @@ export function RootPage() {
       // Learned at once: until the list is read again, a second tap must not find the button.
       setLoaded((prev) =>
         prev?.learnerId === learnerId && prev.root === validRoot
-          ? { ...prev, mine: [...prev.mine, added], hebrews: [...prev.hebrews, added.hebrew] }
+          ? { ...prev, mine: [...prev.mine, added], words: [...prev.words, added] }
           : prev,
       );
       focusDone.current = false;
@@ -247,7 +247,7 @@ export function RootPage() {
         ) : (
           <ul className="seed-list" aria-label="Words from this root">
             {family.words.map((word, i) => {
-              const learned = ready && loaded.hebrews.some((h) => sameWord(h, word.hebrew));
+              const learned = ready && ownsWord(loaded.words, word.hebrew, word.english);
               return (
                 <li key={i} className="seed-item card">
                   <div className="seed-head">

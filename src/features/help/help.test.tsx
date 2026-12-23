@@ -16,9 +16,10 @@ import { FORM_SLOTS } from '../../domain/morphology/types';
 import type { FormSlot } from '../../domain/morphology/types';
 import { BINYANIM, formatRoot } from '../../domain/roots';
 import type { Binyan } from '../../domain/types';
+import { plainNounSpelling } from '../../domain/morphology/plainSpelling';
 import { allSeedWords } from '../../domain/seed';
 import indexHtml from '../../../index.html?raw';
-import { formOf, HELP_LESSONS, HELP_REFERENCE, MAX_PART_WORDS, NOUN_FORM_EXAMPLES, RELIABILITY_TEXT } from './helpContent';
+import { formOf, HELP_LESSONS, HELP_REFERENCE, MAX_PART_WORDS, NOUN_FORM_EXAMPLES, PLAIN_EXAMPLE, RELIABILITY_TEXT } from './helpContent';
 
 beforeEach(async () => {
   await db.delete();
@@ -50,7 +51,7 @@ describe('the Help page content', () => {
     expect(document.title).toBe('Help · Shoresh');
     const headings = within(page()).getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings.slice(0, HELP_LESSONS.length)).toEqual(HELP_LESSONS.map((l) => l.title));
-    expect(headings.slice(0, 13)).toEqual([
+    expect(headings.slice(0, 14)).toEqual([
       'What a root is',
       'What a binyan is',
       'The seven binyanim',
@@ -62,6 +63,7 @@ describe('the Help page content', () => {
       'Noun patterns',
       '“Book of” and “my book”',
       'What the labels mean',
+      'Spelling without niqqud',
       'Typing Hebrew',
       'All noun patterns',
     ]);
@@ -194,6 +196,7 @@ function allowedHebrew(): Set<string> {
   for (const p of NOUN_PATTERNS) tokens(`${p.hebrewName} ${p.meaning}`).forEach((t) => allowed.add(t));
   for (const n of Object.values(RULE_NOTES)) tokens(`${n.title} ${n.text} ${n.example}`).forEach((t) => allowed.add(t));
   for (const w of Object.values(NOUN_FORM_EXAMPLES)) tokens(w).forEach((t) => allowed.add(t));
+  allowed.add(plainNounSpelling(PLAIN_EXAMPLE));
   return allowed;
 }
 
@@ -301,6 +304,7 @@ describe('the lists and examples', () => {
     const keyboard = within(page()).getByRole('heading', { level: 2, name: 'Typing Hebrew' }).closest('section') as HTMLElement;
     expect(keyboard.textContent).toContain('standard Israeli order');
     expect(keyboard.textContent).toContain('Backspace removes one sign at a time');
+    expect(keyboard.textContent).toContain('They add only the dot, not the letter. Type ש first');
   });
 
   it('points every contents link at a heading on the page', async () => {
