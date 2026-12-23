@@ -138,8 +138,10 @@ file first, then the engine.
 `tests/fixtures/noun-forms.tsv` does the same for the built-in nouns: the forms that show every
 stem of a noun, held by `tests/node/nounForms.test.ts`. It was written from the engine
 after its forms were compared with Pealim on 2026-12-23. Pealim has no noun page for גֵּר, הַקְטָנָה,
-מְגוּרִים, מַרְאֶה, מְשׁוֹרֵר, נָתוּן, עוֹבֵד, עוֹזֵר and קוֹרֵא, and only part of the forms of דּוֹבֵר and מִקְרָא
-or of the plural of מַעְבָּדָה and שִׂמְחָה, so those follow the rules alone and need the owners' eye.
+מְגוּרִים, מַרְאֶה, מְשׁוֹרֵר, עוֹבֵד, עוֹזֵר and קוֹרֵא. Their forms have the vowels of nouns of the same shape
+that Pealim does list. It has only part of the forms of דּוֹבֵר, נָתוּן (as נְתוּנִים), מִקְרָא, מַעְבָּדָה and שִׂמְחָה.
+The plurals מַרְאוֹת and מִקְרָאוֹת, which the shape does not give, follow the Hebrew Academy and Wiktionary.
+Most possessive endings of these nouns are in no source, so they still need the owners' eye.
 "Her" and "his" of a noun in ־ֶה follow Pealim (מִבְנוֹ, not the formal מִבְנֵהוּ).
 
 ## Rendering

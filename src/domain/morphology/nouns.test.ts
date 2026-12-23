@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ROOT_FAMILIES } from '../seed/rootFamilies';
+import { inflectNoun } from './nounForms';
 import { buildNouns, NOUN_PATTERNS } from './nouns';
 import { RULE_NOTES } from './ruleNotes';
 import type { NounCandidate } from './types';
@@ -369,5 +370,14 @@ describe('the built-in nouns and adjectives', () => {
       }
     }
     expect(hits.length).toBeGreaterThanOrEqual(15);
+  });
+});
+
+describe('a plural the shape does not give', () => {
+  it('is the same on the card and in the forms: מִקְרָאוֹת', () => {
+    const mikra = 'מִקְרָא'.normalize('NFC');
+    const plural = buildNouns('קרא').candidates.find((c) => c.singular === mikra)?.plural;
+    expect(plural).toBe('מִקְרָאוֹת'.normalize('NFC'));
+    expect(inflectNoun({ hebrew: mikra, gender: 'masculine', plural: plural ?? '' })?.forms['p.construct']?.hebrew).toBe('מִקְרְאוֹת'.normalize('NFC'));
   });
 });

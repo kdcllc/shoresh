@@ -309,6 +309,8 @@ interface StoredStems {
 const STORED: Readonly<Record<string, StoredStems>> = {
   מַתָּנָה: { construct: 'מַתְּנַת', light: 'מַתְּנָת', heavy: 'מַתְּנַת', pluralHeavy: 'מַתְּנ' },
   מַרְאָה: { plural: 'מַרְא' },
+  מַרְאֶה: { ending: 'ot' },
+  מִקְרָא: { plural: 'מִקְרָא', pluralHeavy: 'מִקְרְא', ending: 'ot' },
   מַפְתֵּחַ: { ending: 'ot' },
   רָצוֹן: { ending: 'ot' },
   שָׁלוֹם: { ending: 'ot' },
