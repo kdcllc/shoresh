@@ -23,7 +23,7 @@ export interface TableClientLike {
   upsertEntity(entity: Wire, mode: 'Replace' | 'Merge'): Promise<unknown>;
   deleteEntity(partitionKey: string, rowKey: string, options?: { etag?: string }): Promise<unknown>;
   submitTransaction(actions: TransactionAction[]): Promise<{ status?: number; subResponses?: Array<{ status?: number }> } | undefined>;
-  listEntities(options?: { queryOptions?: { filter?: string } }): {
+  listEntities(options?: { queryOptions?: { filter?: string; select?: string[] } }): {
     byPage(settings?: { maxPageSize?: number; continuationToken?: string }): AsyncIterableIterator<TablePage>;
   };
 }
@@ -212,7 +212,9 @@ export function createTableStore(
       const page = await withTable(table, async (c) => {
         const settings: { maxPageSize: number; continuationToken?: string } = { maxPageSize: limit };
         if (queryOptions.next !== undefined) settings.continuationToken = queryOptions.next;
-        const iterator = c.listEntities({ queryOptions: { filter } }).byPage(settings);
+        const queryOptionsWire: { filter: string; select?: string[] } = { filter };
+        if (queryOptions.select !== undefined) queryOptionsWire.select = ['PartitionKey', 'RowKey', ...queryOptions.select];
+        const iterator = c.listEntities({ queryOptions: queryOptionsWire }).byPage(settings);
         const first = await iterator.next();
         return first.done ? undefined : first.value;
       });

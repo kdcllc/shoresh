@@ -1,0 +1,45 @@
+name: Admin access
+
+# Applies the admin list to the site: sets the API setting ADMIN_EMAILS from the secret ADMIN_EMAILS
+# (addresses separated by commas), or removes it when the secret is empty or missing. No other setting changes.
+# Run it by hand (main only) when: you changed the secret and do not want to deploy, or after infra/setup.sh
+# (which rewrites all settings; setup.sh starts this workflow itself). Every deploy does the same step.
+# Reads: repository variables AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and AZURE_DEPLOY_CLIENT_ID, and the secret ADMIN_EMAILS.
+on:
+  workflow_dispatch:
+
+# Never at the same time as a deploy; a run in progress is never cancelled.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  admin:
+    name: Apply the admin list
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      SITE_NAME: swa-shoresh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Sign in to Azure
+        uses: Azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Apply the admin list
+        env:
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+        run: infra/admin-emails.sh

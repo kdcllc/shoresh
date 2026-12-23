@@ -6,10 +6,12 @@ sent to the server when the learner signs in.
 
 The only setting kept outside the database is the theme choice, in `localStorage` under the
 key `shoresh-theme`: `light` or `dark`. With no key, the app follows the device. It is per
-device, not per learner, and is not in the export file. One more value lives outside the
-database for a moment: when the app updates itself, a flag in `sessionStorage` under
+device, not per learner, and is not in the export file. Two more values live outside the
+database, both in `sessionStorage`. When the app updates itself, a flag under
 `shoresh.updated` carries the "updated" message across the reload and is read once
-(`src/state/appUpdate.ts`).
+(`src/state/appUpdate.ts`). `shoresh.adminTab` says that this browser tab has opened an admin
+page, so Microsoft Clarity stays off in it; it goes away when the tab is closed
+(`src/state/clarity.ts`).
 
 Browsers may clear a site's data when space runs low, and Safari also after a time without a
 visit. Once the device holds a word, the app asks the browser to keep its data
@@ -104,6 +106,35 @@ The server keeps each account's synced rows in the `items` table, one partition 
 (the partition is the account id). A row is stored as `<table>:<id>`, with its `changedAt`,
 whether it is deleted, and its sequence number. A separate row, `!seq`, holds the last
 sequence number and the count of live rows (`api/src/lib/items.ts`).
+
+An account's row in the `accounts` table also holds `lastActiveOn`, the UTC day (`YYYY-MM-DD`)
+it was last used. It is set when the account is created. After that `requireAccount`
+(`api/src/lib/auth.ts`) writes it at most once a day, on the first signed-in request of the day.
+The write is best effort and uses the row's etag, so it cannot bring back a removed row or clear
+`deleting`; if it fails, the request goes on. Older accounts have none until their next use.
+
+### Admin answers
+
+`api/src/functions/manage.ts` answers three read-only requests. The route is `manage` and not
+`admin` because the Functions host reserves `/api/admin`.
+
+- `GET /api/manage/access`: for any signed-in account, whether it is an admin (`admin`).
+- `GET /api/manage/accounts`: admins only. For each account `accountId`, `email`, `joinedAt`,
+  `lastActiveOn`, `items`, `sessions` and `deleting`, with `generatedAt` and `truncated`.
+- `GET /api/manage/account?id=`: admins only. The same facts for one account, with `counts` of
+  live learners, words, reviews and stories and `lastChangeAt`, and `generatedAt`.
+
+The requests for synced rows and sessions name the columns they need (`select`), so words,
+stories and learner names are never read out of storage.
+
+Limits:
+
+- The list holds at most 2000 accounts (`MAX_ADMIN_ACCOUNTS` in `src/domain/api.ts`).
+- Sessions are counted from at most 20 pages of 1000 session rows.
+- The list sets `truncated` when either limit leaves something out. The account page has the
+  same session limit but no flag.
+- The list takes `items` (shown as "Synced items") from the account's `!seq` row; the account
+  page counts the rows. The two can differ.
 
 ## Row times
 

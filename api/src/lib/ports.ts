@@ -10,8 +10,9 @@ export interface TableStore {
   write(table: TableName, op: WriteOp): Promise<void>;
   /** At most 100 operations in one partition, all or nothing. */
   transact(table: TableName, ops: WriteOp[]): Promise<void>;
-  /** Rows of one partition, optionally only those whose numeric `seq` is above `seqAbove`, at most `limit` (default 500). */
-  query(table: TableName, partition: string, options?: { seqAbove?: number; limit?: number; next?: string }): Promise<{ entities: Entity[]; next?: string }>;
+  /** Rows of one partition, optionally only those whose numeric `seq` is above `seqAbove`, at most `limit` (default 500). `select` names the properties to return besides `partition` and `row` (absent: all); with it `etag` may be missing, so callers must not rely on it. */
+  query(table: TableName, partition: string, options?: { seqAbove?: number; limit?: number; next?: string; select?: readonly string[] }): Promise<{ entities: Entity[]; next?: string }>;
 }
 export interface Mailer { sendCode(to: string, code: string): Promise<'sent' | 'busy' | 'failed'> }
-export interface Deps { store: TableStore; mailer: Mailer; now(): Date; baseUrl: string; fetch: typeof fetch }
+/** `adminEmails`: lower-case addresses of the admins; absent means nobody is an admin. */
+export interface Deps { store: TableStore; mailer: Mailer; now(): Date; baseUrl: string; fetch: typeof fetch; adminEmails?: ReadonlySet<string> }

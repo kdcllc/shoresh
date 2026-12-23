@@ -51,6 +51,10 @@ words you know into short reading stories.
   stories.
 - **Account and sync**: sign in with an emailed code to keep your words in step across
   devices (see below).
+- **Admin page**: for the person who runs Shoresh. It lists the accounts with totals, search by
+  email and sorting, and a page for each account with its counts. It changes nothing. It opens
+  from the **Admin** card in **Settings**, which only an admin sees (see
+  [Admin access](docs/DEPLOY.md#admin-access)).
 
 ## Your data and your account
 
@@ -60,6 +64,11 @@ session lasts 30 days. One account holds all the learners on a device. While you
 your words, reviews, stories and learners sync to it and stay in step on every device you
 sign in on. **Sign out** in Settings keeps the words on that device. **Delete my account**
 removes your account and the copy kept on the server; the words on the device stay.
+
+The person who runs Shoresh can see your email address, when you joined, the last day you used
+Shoresh, when your last change synced, how many sign-ins are active, and how many learners,
+words, reviews and stories you have. The admin page does not show the words or stories
+themselves.
 
 You can also use **Settings → Export my words** to save a learner's words, reviews and stories
 as a JSON file, and **Import** to load it on another device or browser. Settings such as the
@@ -80,7 +89,8 @@ and **Settings → Usage recording** say this too, with a link to the
 [Microsoft privacy statement](https://privacy.microsoft.com/privacystatement). Taps on the
 on-screen Hebrew keyboard are not passed to Clarity.
 
-The recording is always on in the published app, and there is no switch to turn it off. A copy
+The recording is always on in the published app, and there is no switch to turn it off. The admin
+pages are not recorded, nor is the rest of a visit in a browser tab that has opened one. A copy
 you run locally on `localhost` records nothing.
 
 ## Run it locally
@@ -107,6 +117,10 @@ Sign in with any email address. No mail is sent: the 6-digit code is printed in 
 `Shoresh sign-in code: NNNNNN`. Use Chrome, Edge or Firefox, because WebKit drops the secure
 cookie on `http://localhost`. To try two devices, use two browser profiles, or a normal and a
 private window.
+
+To be an admin locally, set `ADMIN_EMAILS` in `api/deploy/local.settings.json` to the address you
+sign in with (the example file has `admin@example.com`), then restart the API. A copy of that
+file made earlier lacks the line, because later builds keep the file; add it.
 
 Pealim lookups call pealim.com for real. Tests never do.
 

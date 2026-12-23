@@ -34,8 +34,11 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<ApiErrorCode>([
   'mail-failed', 'pealim-refused', 'pealim-failed', 'not-configured', 'not-found', 'server-error',
 ]);
 
-export function createApiClient(doFetch?: FetchFn): ApiClient {
-  async function call<T>(method: 'GET' | 'POST', path: string, options: { body?: unknown; accountId?: string } = {}): Promise<T> {
+export type Caller = <T>(method: 'GET' | 'POST', path: string, options?: { body?: unknown; accountId?: string }) => Promise<T>;
+
+/** The request function behind every API call: headers, offline and error mapping. */
+export function createCaller(doFetch?: FetchFn): Caller {
+  return async function call<T>(method: 'GET' | 'POST', path: string, options: { body?: unknown; accountId?: string } = {}): Promise<T> {
     const headers: Record<string, string> = { accept: 'application/json' };
     if (method !== 'GET') headers['x-shoresh'] = '1';
     if (options.body !== undefined) headers['content-type'] = 'application/json';
@@ -63,8 +66,11 @@ export function createApiClient(doFetch?: FetchFn): ApiClient {
       throw new ApiError(response.status, known, Number.isFinite(retry) && retry > 0 ? retry : undefined);
     }
     return payload as T;
-  }
+  };
+}
 
+export function createApiClient(doFetch?: FetchFn): ApiClient {
+  const call = createCaller(doFetch);
   return {
     async requestCode(email) {
       await call('POST', '/api/auth/request', { body: { email } });

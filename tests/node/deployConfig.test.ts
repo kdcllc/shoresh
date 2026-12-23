@@ -19,6 +19,23 @@ const workflows = readdirSync(join(ROOT, workflowDir))
   .filter((f) => /\.ya?ml$/.test(f))
   .sort();
 
+/**
+ * Lines of a workflow that read a secret illegally. The only secret allowed is ADMIN_EMAILS, in deploy.yml and
+ * admin-access.yml, as a step-level `env:` value (never in `run:`, never at job or workflow level).
+ */
+function secretProblems(file: string, text: string): string[] {
+  const lines = text.split('\n');
+  const problems: string[] = [];
+  lines.forEach((line, i) => {
+    if (!/secrets\.|secrets\s*\[|secrets:\s*inherit/.test(line)) return;
+    const allowedFile = file === 'deploy.yml' || file === 'admin-access.yml';
+    const exact = /^ {10}ADMIN_EMAILS: \$\{\{ secrets\.ADMIN_EMAILS \}\}\s*$/.test(line);
+    const stepEnv = / {8}env:\s*$/.test(lines[i - 1] ?? '') && /^ {6}- name:/.test(lines.slice(0, i).reverse().find((l) => /^ {6}- /.test(l)) ?? '');
+    if (!(allowedFile && exact && stepEnv)) problems.push(`${file}:${i + 1}: ${line.trim()}`);
+  });
+  return problems;
+}
+
 describe('Bicep parameter files', () => {
   it.each([
     ['name', 'siteName'],
@@ -36,8 +53,8 @@ describe('Bicep parameter files', () => {
 });
 
 describe('workflows', () => {
-  it('finds the three expected workflows', () => {
-    expect(workflows).toEqual(['ci.yml', 'deploy.yml', 'infra-preview.yml']);
+  it('finds the four expected workflows', () => {
+    expect(workflows).toEqual(['admin-access.yml', 'ci.yml', 'deploy.yml', 'infra-preview.yml']);
   });
 
   it.each(['deploy.yml', 'infra-preview.yml'])('%s uses the resource group from setup.bicepparam', (file) => {
@@ -47,8 +64,38 @@ describe('workflows', () => {
     expect(new Set(groups)).toEqual(new Set([group]));
   });
 
-  it.each(workflows)('%s never reads a secret', (file) => {
-    expect(read(`${workflowDir}/${file}`)).not.toMatch(/secrets\.|secrets\s*\[|secrets:\s*inherit/);
+  it.each(workflows)('%s reads no secret but the allowed ADMIN_EMAILS', (file) => {
+    expect(secretProblems(file, read(`${workflowDir}/${file}`))).toEqual([]);
+  });
+
+  describe('the secret rule', () => {
+    const ok = [
+      'jobs:',
+      '  app:',
+      '    steps:',
+      '      - name: Apply the admin list',
+      '        env:',
+      '          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}',
+      '        run: infra/admin-emails.sh',
+    ];
+    it('accepts the step-level env value in deploy.yml and admin-access.yml only', () => {
+      expect(secretProblems('deploy.yml', ok.join('\n'))).toEqual([]);
+      expect(secretProblems('admin-access.yml', ok.join('\n'))).toEqual([]);
+      expect(secretProblems('ci.yml', ok.join('\n'))).toHaveLength(1);
+      expect(secretProblems('infra-preview.yml', ok.join('\n'))).toHaveLength(1);
+    });
+    it('rejects another secret, the secret inside run:, a job-level env, a mapped name and the secrets context', () => {
+      const bad = [
+        ok.join('\n').replace('secrets.ADMIN_EMAILS', 'secrets.OTHER'),
+        ok.join('\n').replace('run: infra/admin-emails.sh', 'run: echo "${{ secrets.ADMIN_EMAILS }}"'),
+        ok.join('\n').replace('ADMIN_EMAILS: ${{', 'TOKEN: ${{'),
+        ok.join('\n').replace('        env:\n', '        env:\n          X: ${{ secrets.ADMIN_EMAILS }}\n'),
+        ok.join('\n').replace('    steps:', '    env:\n      ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}\n    steps:'),
+        ok.join('\n') + '\n        with:\n          t: ${{ secrets[\'X\'] }}',
+        ok.join('\n') + '\n    secrets: inherit',
+      ];
+      for (const text of bad) expect(secretProblems('deploy.yml', text), text).not.toEqual([]);
+    });
   });
 
   it.each(workflows)('%s pins every non-local action to a 40-character SHA', (file) => {
@@ -56,6 +103,34 @@ describe('workflows', () => {
     const remote = refs.filter((ref) => !ref.startsWith('./'));
     for (const ref of remote) expect(ref).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
     expect(remote.length).toBeGreaterThan(0);
+  });
+});
+
+describe('admin list in the pipeline', () => {
+  const deploy = read(`${workflowDir}/deploy.yml`);
+  const access = read(`${workflowDir}/admin-access.yml`);
+
+  it('deploy.yml applies the admin list after the settings check and before the deployment token', () => {
+    const check = deploy.indexOf('- name: Check the API settings exist');
+    const apply = deploy.indexOf('- name: Apply the admin list');
+    const token = deploy.indexOf('- name: Read the deployment token');
+    expect(check).toBeGreaterThan(-1);
+    expect(apply).toBeGreaterThan(check);
+    expect(token).toBeGreaterThan(apply);
+    expect(deploy.slice(apply, token)).toMatch(/run: infra\/admin-emails\.sh/);
+    expect(deploy.split('\n').slice(0, 8).join('\n')).toMatch(/ADMIN_EMAILS/);
+  });
+
+  it('admin-access.yml is a manual, main-only, deploy-serialised run with the deploy identity', () => {
+    expect(access).toMatch(/^name: Admin access$/m);
+    expect(access).toMatch(/^on:\n {2}workflow_dispatch:\n\n/m);
+    expect(access).toMatch(/concurrency:\n {2}group: deploy\n {2}cancel-in-progress: false/);
+    expect(access).toMatch(/^permissions:\n {2}contents: read\n/m);
+    expect(access).toMatch(/if: github\.ref == 'refs\/heads\/main'/);
+    expect(access).toMatch(/AZURE_DEPLOY_CLIENT_ID/);
+    expect(access).not.toMatch(/AZURE_PLAN_CLIENT_ID/);
+    const uses = (text: string) => new Set([...text.matchAll(/uses:\s*(\S+)/g)].map((m) => m[1]));
+    for (const ref of uses(access)) expect(uses(deploy)).toContain(ref);
   });
 });
 
@@ -209,7 +284,7 @@ describe('API in the pipeline', () => {
     expect(deploy).toMatch(/skip_api_build: true/);
   });
 
-  it('only the check, deploy and preview workflows ask for contents: read and id-token: write', () => {
+  it('only the check workflow stays at contents: read; the others add id-token: write', () => {
     for (const file of workflows) {
       const text = read(`${workflowDir}/${file}`);
       const grants = new Set([...text.matchAll(/^\s+(contents|id-token|actions|packages|pull-requests|checks|statuses|issues|deployments|security-events):\s*(\S+)/gm)].map((m) => `${m[1]}: ${m[2]}`));
@@ -309,12 +384,13 @@ else console.log(out === null ? 'None' : out);
 const { appendFileSync } = require('node:fs');
 const args = process.argv.slice(2);
 appendFileSync(process.env.STUB_LOG, 'gh ' + args.join(' ') + '\\n');
+if (args[0] === 'api' && args[3] && /dispatches$/.test(args[3]) && process.env.STUB_DISPATCH_FAIL) process.exit(1);
 if (args[0] === 'api' && args[1].includes('actions/variables/')) process.exit(1); // not set yet
 if (args[0] === 'api' && /customization\\/sub/.test(args[1])) console.log('repo:owner@1/name@2');
 `;
   const bin = join(tmp, 'bin');
   let created = false;
-  function run(scenario: object, args: string[] = ['--what-if']) {
+  function run(scenario: object, args: string[] = ['--what-if'], extraEnv: Record<string, string> = {}) {
     if (!created) {
       mkdirSync(bin);
       writeFileSync(join(bin, 'az'), AZ);
@@ -330,10 +406,11 @@ if (args[0] === 'api' && /customization\\/sub/.test(args[1])) console.log('repo:
     const r = spawnSync('bash', [join(ROOT, 'infra/setup.sh'), ...args], {
       encoding: 'utf8',
       timeout: 30_000,
-      env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, STUB_LOG: log, STUB_SCENARIO: scenarioFile },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, STUB_LOG: log, STUB_SCENARIO: scenarioFile, ...extraEnv },
     });
     return { ...r, calls: readFileSync(log, 'utf8').split('\n').filter(Boolean) };
   }
+  const DISPATCH = 'gh api --method POST repos/{owner}/{repo}/actions/workflows/admin-access.yml/dispatches -f ref=main';
   const changesNothing = (calls: string[]) => {
     expect(calls.filter((c) => /^az deployment sub create/.test(c))).toEqual([]);
     expect(calls.filter((c) => /^gh api --method/.test(c))).toEqual([]);
@@ -347,7 +424,7 @@ if (args[0] === 'api' && /customization\\/sub/.test(args[1])) console.log('repo:
     changesNothing(r.calls);
   });
 
-  it('a full run deploys once, writes exactly the four AZURE_ variables and prints no key', () => {
+  it('a full run deploys once, writes exactly the four AZURE_ variables, then starts Admin access once and prints no key', () => {
     const r = run({ domainStatus: 'Verified', linked: [DOMAIN_ID] }, []);
     expect(r.status).toBe(0);
     expect(r.calls.filter((c) => c.startsWith('az deployment'))).toEqual([expect.stringMatching(/^az deployment sub create /)]);
@@ -357,8 +434,34 @@ if (args[0] === 'api' && /customization\\/sub/.test(args[1])) console.log('repo:
       'gh api --method POST repos/{owner}/{repo}/actions/variables -f name=AZURE_SUBSCRIPTION_ID -f value=s1',
       'gh api --method POST repos/{owner}/{repo}/actions/variables -f name=AZURE_DEPLOY_CLIENT_ID -f value=deploy-id',
       'gh api --method POST repos/{owner}/{repo}/actions/variables -f name=AZURE_PLAN_CLIENT_ID -f value=plan-id',
+      DISPATCH,
     ]);
+    expect(r.stdout).toContain('Started the "Admin access" workflow');
     expect(r.stdout + r.stderr).not.toMatch(/AccountKey|connection string|apiKey/i);
+  });
+
+  it('still exits 0 when starting Admin access fails, and says the next deploy or a manual run applies the list', () => {
+    const r = run({ domainStatus: 'Verified', linked: [DOMAIN_ID] }, [], { STUB_DISPATCH_FAIL: '1' });
+    expect(r.status).toBe(0);
+    expect(r.calls.filter((c) => c.includes('dispatches'))).toEqual([DISPATCH]);
+    expect(r.stderr).toMatch(/Could not start the "Admin access" workflow\. The next deploy, or running "Admin access" by hand, applies the admin list/);
+    expect(r.stdout).toContain('Done. Site:');
+  });
+
+  it('never starts Admin access with --what-if, nor after an early stop', () => {
+    const stops: [object, string[]][] = [
+      [{ domainStatus: 'Verified', linked: [DOMAIN_ID] }, ['--what-if']],
+      [{ extension: false, domainStatus: 'Verified', linked: [DOMAIN_ID] }, []],
+      [{ domain: null, domainStatus: 'Verified', linked: [DOMAIN_ID] }, []],
+      [{ domainStatus: 'NotStarted', linked: [DOMAIN_ID] }, []],
+      [{ domainStatus: 'Verified', linked: [OTHER_ID] }, []],
+      [{ domainStatus: 'Verified', acs: null }, []],
+      [{ domainStatus: 'Verified', linked: [DOMAIN_ID], cname: 'elsewhere.example.net.', host: 'happy-site.azurestaticapps.net' }, []],
+    ];
+    for (const [scenario, args] of stops) {
+      const r = run(scenario, args);
+      expect(r.calls.filter((c) => c.includes('dispatches') || c.includes('admin-access')), JSON.stringify([scenario, args])).toEqual([]);
+    }
   });
 
   it('accepts an existing CNAME that points at the site (real CNAMERecord shape)', () => {

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkCode, CODE_MAX_ATTEMPTS, CODE_TTL_MS, dropCode, emailKey, findOrCreateAccount, issueCode, requireAccount, SESSION_TTL_SECONDS, startSession } from './auth';
 import { hashKey } from './limits';
 import { MemoryStore } from './memoryStore';
-import type { Deps } from './ports';
+import type { Deps, TableName, WriteOp } from './ports';
 
 const randomIntMock = vi.hoisted(() => ({ next: undefined as number | undefined }));
 vi.mock('node:crypto', async (importOriginal) => {
@@ -237,5 +237,129 @@ describe('sessions', () => {
     expect(await requireAccount(deps, withCookie(token), { allowDeleting: true })).toMatchObject({ ok: true, value: { account: { deleting: true } } });
     await store.write('accounts', { kind: 'delete', entity: { partition: 'account', row: account.accountId } });
     expect(await requireAccount(deps, withCookie(token), { allowDeleting: true })).toMatchObject({ ok: false });
+  });
+});
+
+describe('last active day', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+  class CountingStore extends MemoryStore {
+    accountWrites = 0;
+    /** Runs before the next write to an account row. */
+    beforeAccountWrite: (() => Promise<void>) | undefined;
+    failWrites = false;
+    override async write(table: TableName, op: WriteOp): Promise<void> {
+      if (table === 'accounts' && op.entity.partition === 'account') {
+        const hook = this.beforeAccountWrite;
+        this.beforeAccountWrite = undefined;
+        await hook?.();
+        this.accountWrites += 1;
+        if (this.failWrites) throw new Error('storage down');
+      }
+      return super.write(table, op);
+    }
+  }
+  function setup() {
+    const clock = { time: Date.UTC(2026, 0, 1, 23, 59, 0) };
+    const store = new CountingStore();
+    const deps: Deps = { store, mailer: { sendCode: async () => 'sent' }, now: () => new Date(clock.time), baseUrl: 'https://shoresh.example', fetch };
+    return { deps, clock, store };
+  }
+
+  it('sets lastActiveOn on a new account', async () => {
+    const { deps, store } = setup();
+    const account = await findOrCreateAccount(deps, 'a@example.com');
+    expect((await store.get('accounts', 'account', account.accountId))?.lastActiveOn).toBe('2026-01-01');
+  });
+
+  it('writes once a day: the first request of a UTC day writes, the second does not, the next day does, keeping the other properties', async () => {
+    const { deps, clock, store } = setup();
+    const account = await findOrCreateAccount(deps, 'a@example.com');
+    const { token } = await startSession(deps, account.accountId);
+    const before = await store.get('accounts', 'account', account.accountId);
+    await store.write('accounts', { kind: 'replace', entity: { partition: 'account', row: account.accountId, email: before!.email, createdAt: before!.createdAt, lastActiveOn: '2025-12-31' } });
+    store.accountWrites = 0;
+    expect(await requireAccount(deps, withCookie(token))).toMatchObject({ ok: true });
+    expect(store.accountWrites).toBe(1);
+    const row = await store.get('accounts', 'account', account.accountId);
+    expect(row).toMatchObject({ lastActiveOn: '2026-01-01', email: 'a@example.com', createdAt: before!.createdAt });
+    await requireAccount(deps, withCookie(token));
+    expect(store.accountWrites).toBe(1);
+    clock.time += 60_000;
+    await requireAccount(deps, withCookie(token));
+    expect(store.accountWrites).toBe(2);
+    expect((await store.get('accounts', 'account', account.accountId))?.lastActiveOn).toBe('2026-01-02');
+    clock.time += DAY;
+    await requireAccount(deps, withCookie(token));
+    expect((await store.get('accounts', 'account', account.accountId))?.lastActiveOn).toBe('2026-01-03');
+  });
+
+  it('writes for an account row that has no lastActiveOn yet', async () => {
+    const { deps, store } = setup();
+    const account = await findOrCreateAccount(deps, 'a@example.com');
+    const { token } = await startSession(deps, account.accountId);
+    await store.write('accounts', { kind: 'replace', entity: { partition: 'account', row: account.accountId, email: 'a@example.com', createdAt: '2025-01-01T00:00:00.000Z' } });
+    await requireAccount(deps, withCookie(token));
+    expect((await store.get('accounts', 'account', account.accountId))?.lastActiveOn).toBe('2026-01-01');
+  });
+
+  it('does not fail the request when the write fails', async () => {
+    const { deps, clock, store } = setup();
+    const account = await findOrCreateAccount(deps, 'a@example.com');
+    const { token } = await startSession(deps, account.accountId);
+    clock.time += DAY;
+    store.accountWrites = 0;
+    store.failWrites = true;
+    expect(await requireAccount(deps, withCookie(token))).toMatchObject({ ok: true, value: { account: { accountId: account.accountId } } });
+    expect(store.accountWrites).toBe(1);
+  });
+
+  it('does not fail the request when the write conflicts', async () => {
+    const { deps, clock, store } = setup();
+    const account = await findOrCreateAccount(deps, 'a@example.com');
+    const { token } = await startSession(deps, account.accountId);
+    clock.time += DAY;
+    store.beforeAccountWrite = async () => {
+      const row = await store.get('accounts', 'account', account.accountId);
+      await MemoryStore.prototype.write.call(store, 'accounts', { kind: 'replace', entity: { ...row!, note: 'changed' } });
+    };
+    expect(await requireAccount(deps, withCookie(token))).toMatchObject({ ok: true });
+    expect((await store.get('accounts', 'account', account.accountId))?.lastActiveOn).toBe('2026-01-01');
+  });
+
+  it('never clears deleting when deleteAccount marks the row between the read and the write', async () => {
+    const { deps, clock, store } = setup();
+    const account = await findOrCreateAccount(deps, 'a@example.com');
+    const { token } = await startSession(deps, account.accountId);
+    clock.time += DAY;
+    store.beforeAccountWrite = async () => {
+      const row = await store.get('accounts', 'account', account.accountId);
+      await MemoryStore.prototype.write.call(store, 'accounts', { kind: 'replace', entity: { ...row!, deleting: true } });
+    };
+    expect(await requireAccount(deps, withCookie(token))).toMatchObject({ ok: true });
+    expect(await store.get('accounts', 'account', account.accountId)).toMatchObject({ deleting: true, lastActiveOn: '2026-01-01' });
+  });
+
+  it('never revives an account that is removed between the read and the write', async () => {
+    const { deps, clock, store } = setup();
+    const account = await findOrCreateAccount(deps, 'a@example.com');
+    const { token } = await startSession(deps, account.accountId);
+    clock.time += DAY;
+    store.beforeAccountWrite = async () => {
+      await MemoryStore.prototype.write.call(store, 'accounts', { kind: 'delete', entity: { partition: 'account', row: account.accountId } });
+    };
+    expect(await requireAccount(deps, withCookie(token))).toMatchObject({ ok: true });
+    expect(await store.get('accounts', 'account', account.accountId)).toBeUndefined();
+  });
+
+  it('writes nothing for an account being deleted, even on a new day', async () => {
+    const { deps, clock, store } = setup();
+    const account = await findOrCreateAccount(deps, 'a@example.com');
+    const { token } = await startSession(deps, account.accountId);
+    const row = await store.get('accounts', 'account', account.accountId);
+    await store.write('accounts', { kind: 'replace', entity: { ...row!, deleting: true } });
+    store.accountWrites = 0;
+    clock.time += DAY;
+    expect(await requireAccount(deps, withCookie(token), { allowDeleting: true })).toMatchObject({ ok: true });
+    expect(store.accountWrites).toBe(0);
   });
 });

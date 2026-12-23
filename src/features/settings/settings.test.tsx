@@ -16,6 +16,9 @@ import type { ExportFile, WordInput } from '../../domain/types';
 const SEFER = 'סֵפֶר'; // book
 const SHALOM = 'שָׁלוֹם'; // hello, peace
 
+const OWNER_TEXT =
+  'The person who runs Shoresh can see your email address, when you joined, the last day you used Shoresh, when your last change synced, how many sign-ins are active, and how many learners, words, reviews and stories you have. The admin page does not show the words or stories themselves.';
+
 const originalCreate = URL.createObjectURL;
 const originalRevoke = URL.revokeObjectURL;
 
@@ -145,7 +148,7 @@ describe('SettingsPage', () => {
     expect(sample.textContent).toBe('שלום');
   });
 
-  it('shows seven groups with the learner and data messages inside their own group', async () => {
+  it('shows eight groups with the learner and data messages inside their own group', async () => {
     const user = await renderApp();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Appearance',
@@ -154,6 +157,7 @@ describe('SettingsPage', () => {
       'Your data',
       'Guide',
       'Usage recording',
+      'What the owner can see',
       'About',
     ]);
     const learners = screen.getByRole('region', { name: 'Learners' });
@@ -685,6 +689,15 @@ describe('Settings: About', () => {
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     await settleBusy();
     expect(held).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('What the owner can see', () => {
+  it('has its own section with the owner text, beside the usage recording', async () => {
+    await renderApp();
+    const section = screen.getByRole('region', { name: 'What the owner can see' });
+    expect(section).toHaveTextContent(OWNER_TEXT);
+    expect(screen.getByRole('region', { name: 'Usage recording' }).nextElementSibling).toBe(section);
   });
 });
 

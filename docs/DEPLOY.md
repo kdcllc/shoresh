@@ -10,7 +10,8 @@ it. Each learner's words live in their own browser. When a learner signs in, the
 stories and learners sync to the account's Table storage.
 
 Bicep creates the Azure resources and GitHub Actions deploys the app. The only manual step is
-a one-time setup by the repository owner.
+a one-time setup by the repository owner. Naming an admin is optional: see
+[Admin access](#admin-access).
 
 ## What is in the repository
 
@@ -18,19 +19,21 @@ a one-time setup by the repository owner.
 |------|--------------|
 | `infra/main.bicep` | The Static Web App (`swa-shoresh`) and, when `customDomain` is set, its custom domain. Outputs `name`, `defaultHostname` and `url`, never the deployment token. |
 | `infra/main.bicepparam` | Literal parameters for `main.bicep`: name, region (`eastus2`), `sku` (`Free`) and `customDomain`. GitHub applies it as it is. |
-| `infra/setup.bicep` | One-time owner setup at subscription scope: the resource group `rg-shoresh`, the site, the `shoresh` CNAME, the custom domain, the GitHub identities, the sender `shoresh@moedim.dev` (in `rg-trip-planner`), and the storage account with the site's four API settings. |
+| `infra/setup.bicep` | One-time owner setup at subscription scope: the resource group `rg-shoresh`, the site, the `shoresh` CNAME, the custom domain, the GitHub identities, the sender `shoresh@moedim.dev` (in `rg-trip-planner`), and the storage account with the site's four API settings. Writing them replaces all of the site's settings, so `ADMIN_EMAILS` is dropped until the "Admin access" workflow puts it back. |
 | `infra/setup.bicepparam` | Parameters for `setup.bicep`. The GitHub subject prefix comes from the environment, set by `setup.sh`. |
 | `infra/modules/dns-record.bicep` | One CNAME record in the existing `moedim.dev` zone. Nothing else in the zone is touched. |
 | `infra/modules/github-access.bicep` | The two GitHub identities, their sign-in rules and their roles. |
-| `infra/modules/account-service.bicep` | The storage account (Table service) and the site's four API settings. Only the owner applies it; GitHub never does. |
+| `infra/modules/account-service.bicep` | The storage account (Table service) and the site's four API settings. Only the owner applies it; GitHub never does. It replaces all of the site's settings, so `ADMIN_EMAILS` is dropped until the workflow puts it back. |
 | `infra/modules/email-sender.bicep` | One sender username (`shoresh`) on the existing `moedim.dev` email domain. Nothing else in the email service is touched. |
 | `api/` | The API: sign-in, account, sync, Pealim lookup and `GET /api/health`. The build writes the deployable copy to `api/deploy`. |
-| `infra/setup.sh` | Checks the email domain, runs `setup.bicep`, then stores the four IDs as GitHub repository variables. Safe to run again. |
+| `infra/setup.sh` | Checks the email domain, runs `setup.bicep`, then stores the four IDs as GitHub repository variables and starts the "Admin access" workflow. Safe to run again. |
+| `infra/admin-emails.sh` | Sets the one API setting `ADMIN_EMAILS` from the environment, or removes it when the list is empty. It changes no other setting and prints no address. Run by `deploy.yml` and `admin-access.yml`. |
 | `scripts/smoke-check.ts` | After a deploy, checks that the live site serves this build: `index.html` and `sw.js` match `dist/` exactly, an app route opens, the manifest has the right type, the Content Security Policy header is present and `GET /api/health` answers `ok: true` for this build. Usage: `node scripts/smoke-check.ts <base-url> <dist-dir> [--attempts N] [--delay-ms N]`. Exit 0 healthy, 1 check failed, 2 usage error. |
 | `public/staticwebapp.config.json` | Hosting rules: SPA fallback to `/index.html`, no-cache for the service worker, `index.html` and the manifest, long-lived caching for `/assets/*`, security headers and a Content Security Policy, which also allows the hosts Microsoft Clarity needs, `https://*.clarity.ms` and `https://c.bing.com`. The build copies it into `dist/`. |
 | `.github/workflows/ci.yml` | Lint, type-check, test and build the app and the API on every pull request. `deploy.yml` also calls it, and then it uploads `dist` and the built API (`api/deploy`) as artifacts. |
 | `.github/workflows/infra-preview.yml` | On pull requests that touch `infra/`, compiles the Bicep files and writes a what-if preview to the run summary. |
-| `.github/workflows/deploy.yml` | On every push to `main` (or a manual run): checks, applies `infra/main.bicep`, uploads `dist/` and the API, and verifies the live site. |
+| `.github/workflows/deploy.yml` | On every push to `main` (or a manual run): checks, applies `infra/main.bicep`, applies the admin list, uploads `dist/` and the API, and verifies the live site. |
+| `.github/workflows/admin-access.yml` | "Admin access": run by hand on `main`, applies the admin list from the secret `ADMIN_EMAILS` without a deploy. It never runs at the same time as a deploy. |
 
 ## What happens on a pull request
 
@@ -47,14 +50,18 @@ run red.
 2. **Apply infrastructure**: deploys `infra/main.bicep` with `infra/main.bicepparam` into
    `rg-shoresh`.
 3. **Publish and verify the app**: checks that the site has the four API settings (it reads
-   only their names), reads the site's deployment token at run time (masked, never stored),
-   uploads `dist/` and the built API (`api_location` is `api/deploy`) with
+   only their names), runs **Apply the admin list** (`infra/admin-emails.sh`, see
+   [Admin access](#admin-access)), reads the site's deployment token at run time (masked, never
+   stored), uploads `dist/` and the built API (`api_location` is `api/deploy`) with
    `Azure/static-web-apps-deploy`, then runs the smoke check. The run stops before publishing
-   if a setting is missing; the owner must run `infra/setup.sh`, then re-run the workflow. The run
-   fails if the live site does not serve that exact build or its API does not answer.
+   if a setting is missing; the owner must run `infra/setup.sh`, then re-run the workflow. It
+   also stops before publishing if the admin list cannot be applied. The run fails if the live
+   site does not serve that exact build or its API does not answer.
 
 Runs never overlap and a running deploy is not cancelled. A run waiting behind another can
-show as cancelled while the newest merge still deploys.
+show as cancelled when a newer merge takes its place; the newest merge still deploys. "Admin
+access" waits in the same queue, also when `infra/setup.sh` starts it. If it starts while a deploy
+is waiting, that deploy is cancelled: run **Deploy** on `main` from the Actions tab afterwards.
 
 ## Which changes GitHub applies, and which need the owner
 
@@ -63,8 +70,10 @@ show as cancelled while the newest merge still deploys.
   keep them the same. For a new domain in the `moedim.dev` zone, change all three files and re-run
   `infra/setup.sh` before you merge; without its CNAME the deploy fails. An existing site cannot
   take a new name or region: remove everything (see below), then set up again.
+- GitHub applies the API setting `ADMIN_EMAILS` by itself, from the repository secret of the same
+  name (see [Admin access](#admin-access)).
 - The owner must re-run `infra/setup.sh` for changes to DNS, the GitHub identities, their
-  sign-in rules or their roles, the storage account, the API settings or the email sender (`infra/setup.bicep`, `infra/setup.bicepparam` and
+  sign-in rules or their roles, the storage account, the four API settings or the email sender (`infra/setup.bicep`, `infra/setup.bicepparam` and
   `infra/modules/`, which includes `infra/modules/account-service.bicep` and
   `infra/modules/email-sender.bicep`). The workflows never apply these files, and the deploy
   identity has no rights on DNS or roles.
@@ -101,9 +110,15 @@ It creates the resource group, the site, the `shoresh` CNAME, the custom domain,
 identities, a storage account with the Table service and the sender `shoresh@moedim.dev`
 (in `rg-trip-planner`). It writes exactly four API settings on the site: `TABLES_CONNECTION_STRING`,
 `ACS_CONNECTION_STRING`, `ACS_SENDER_ADDRESS` and `APP_BASE_URL`. Running it again writes them
-again, so a value you changed by hand is replaced. It then sets the four repository variables. If
+again, so a value you changed by hand is replaced. Writing them replaces all of the site's
+settings, so `ADMIN_EMAILS` is dropped. It then sets the four repository variables. If
 the custom domain step fails, DNS caching can delay it for up to an hour; wait and run it again.
 After setup, the first merge to `main` publishes the app.
+
+The last step of `setup.sh` starts the "Admin access" workflow on `main`, which puts the admin
+list back. If it cannot start it, for example on a first setup when the workflow is not on `main`
+yet, it prints `Could not start the "Admin access" workflow. The next deploy, or running "Admin
+access" by hand, applies the admin list.` and still finishes.
 
 ### After the first deploy
 
@@ -114,12 +129,53 @@ After setup, the first merge to `main` publishes the app.
   reads it from the last address in the `x-forwarded-for` header.
 - Look up a word in the app and check that Pealim answers from Azure.
 
+## Admin access
+
+An admin can open the admin page and see who has an account and how much they use Shoresh. An
+admin is a signed-in account whose email address is in the API setting `ADMIN_EMAILS`. The
+setting comes from the GitHub repository secret of the same name. It is a secret and not a
+variable because this repository is public.
+
+Set it from the root of the working copy:
+
+```bash
+gh secret set ADMIN_EMAILS
+```
+
+`gh` asks for the value, so the addresses stay out of your shell history. Separate several
+addresses with commas, semicolons or white space. Capitals do not matter.
+
+Every deploy applies the list. To apply it without a deploy, run **Admin access** on `main`
+from the Actions tab. An empty or missing secret means nobody is an admin. To remove someone,
+change the secret and run the workflow. An address that is not a valid email address stops the
+run before the setting changes; the message gives its position in the list, not its text.
+
+To check that it worked, read the last line of the **Apply the admin list** step: `Admin list
+set: N admin(s).`, or `No admins: ADMIN_EMAILS is not set on the site.` Then sign in as an
+admin: **Settings** shows the **Admin** card.
+
+After the first real run, check that the four other settings are still there. This prints only
+the names, no values:
+
+```bash
+az staticwebapp appsettings list --name swa-shoresh --resource-group rg-shoresh --query 'keys(properties)'
+```
+
+GitHub applies only this one setting, not all of `setup.sh`. Setup creates role assignments and
+federated identities, so running it in CI would need an identity with Owner rights, and anyone
+able to push to `main` could use that identity.
+
 ## Microsoft Clarity
 
 The app records how it is used with [Microsoft Clarity](https://clarity.microsoft.com/). The
 project id is `CLARITY_PROJECT_ID` in `src/state/clarity.ts`. Clarity starts only in a production
 build whose host is not `localhost`, `127.0.0.1` or `[::1]`, so tests and runs on those hosts
-never send anything. A production build opened under any other address does record.
+never send anything. A production build opened under any other address does record, except when
+the page is loaded at `/admin` or below: then Clarity does not start, and it stays off in that
+browser tab until the tab is closed, so going back to an admin page is not recorded either. The
+**Admin** link in Settings is a full page load for the same reason. This needs the browser's
+session storage; if that is blocked or cleared, a reload on another screen followed by Back can
+show an admin page while Clarity runs, with its text masked but not its address.
 
 - `index.html` sets `data-clarity-mask="true"`, so all text on the page is masked. Microsoft
   says this attribute overrides the masking settings in the Clarity dashboard
@@ -152,17 +208,17 @@ and where it is shown) and their tests.
 ## How GitHub signs in to Azure
 
 GitHub signs in with OpenID Connect. No Azure secret is stored in GitHub; `gh secret list`
-stays empty. The four repository variables are IDs, not secrets: `AZURE_TENANT_ID`,
+shows only `ADMIN_EMAILS`, once you have set it. The four repository variables are IDs, not secrets: `AZURE_TENANT_ID`,
 `AZURE_SUBSCRIPTION_ID`, `AZURE_DEPLOY_CLIENT_ID` and `AZURE_PLAN_CLIENT_ID`.
 
 | Identity | Signs in for | Can do |
 |----------|--------------|--------|
-| `id-shoresh-deploy` | Runs on `refs/heads/main` only | Contributor on `rg-shoresh`: apply `infra/main.bicep`, read the deployment token, read the API settings' names and upload the app. |
+| `id-shoresh-deploy` | Runs on `refs/heads/main` only | Contributor on `rg-shoresh`: apply `infra/main.bicep`, read the deployment token, read the API settings' names, set or remove `ADMIN_EMAILS` and upload the app. |
 | `id-shoresh-plan` | Pull request runs only | A custom role on `rg-shoresh`: read everything and run what-if and validate. It cannot change resources or read the deployment token. |
 
 Contributor on `rg-shoresh` lets the deploy identity change any resource in that group, including
 the two identities' own sign-in rules. It can also read the storage account's key and the API
-settings, which hold the storage and email keys. It cannot change roles, or anything outside the
+settings, which hold the storage and email keys and the admin addresses. It cannot change roles, or anything outside the
 group.
 
 ## If a deploy fails
@@ -251,10 +307,16 @@ the subscription that holds rg-shoresh active (check with `az account show`).
    done
    ```
 
+7. Delete the admin list secret:
+
+   ```bash
+   gh secret remove ADMIN_EMAILS
+   ```
+
 The zone has a wildcard record, so after the `shoresh` CNAME is gone it sends
 `shoresh.moedim.dev` to the blog's site. That site does not answer for this name, so visitors see a
 certificate error or a 404 page, not Shoresh.
 
-Then delete or disable `deploy.yml` and `infra-preview.yml`; they fail once the hosting is
-gone. Learners' words also stay in their own browsers; export them from Settings first if you
+Then delete or disable `deploy.yml`, `infra-preview.yml` and `admin-access.yml`; they fail once
+the hosting is gone. Learners' words also stay in their own browsers; export them from Settings first if you
 want a copy.

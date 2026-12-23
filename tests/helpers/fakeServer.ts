@@ -8,6 +8,7 @@ import { HttpRequest, type HttpResponseInit } from '@azure/functions';
 import { IDBFactory } from 'fake-indexeddb';
 import { vi } from 'vitest';
 import { deleteAccount } from '../../api/src/functions/account';
+import { access, account, accounts } from '../../api/src/functions/manage';
 import { me, requestCode, signOut, verifyCode } from '../../api/src/functions/auth';
 import { lookup } from '../../api/src/functions/pealim';
 import { sync } from '../../api/src/functions/sync';
@@ -20,6 +21,7 @@ import { normalizeQuery } from '../../src/domain/pealim';
 
 export const SITE = 'https://shoresh.example';
 export const START_MS = Date.parse('2026-12-14T09:00:00.000Z');
+export const ADMIN_EMAIL = 'owner@example.com';
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Handler = (deps: Deps, request: HttpRequest) => Promise<HttpResponseInit>;
@@ -33,6 +35,9 @@ const ROUTES: Record<string, Handler> = {
   'POST /api/sync': sync,
   'POST /api/account/delete': deleteAccount,
   'GET /api/pealim': lookup,
+  'GET /api/manage/access': access,
+  'GET /api/manage/accounts': accounts,
+  'GET /api/manage/account': account,
 };
 
 /** One call a device made to the API, as the server saw it. */
@@ -197,6 +202,7 @@ export class FakeServer {
       now: () => new Date(this.clock.trueMs),
       baseUrl: SITE,
       fetch: fakePealim as typeof fetch,
+      adminEmails: new Set([ADMIN_EMAIL]),
     };
   }
 

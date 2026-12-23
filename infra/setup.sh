@@ -12,6 +12,9 @@
 # by someone who may create resources and role assignments (Owner).
 # The site's deployment token and the storage and email keys are never read or printed here;
 # Azure puts the keys into the site's settings itself.
+# Writing the API settings replaces all of them, which drops ADMIN_EMAILS (the admin list). So the
+# last step starts the "Admin access" workflow on main, which puts the list back from the GitHub
+# secret ADMIN_EMAILS.
 set -euo pipefail
 
 usage="usage: infra/setup.sh [--what-if]"
@@ -127,5 +130,13 @@ set_variable AZURE_TENANT_ID "$tenant_id"
 set_variable AZURE_SUBSCRIPTION_ID "$sub_id"
 set_variable AZURE_DEPLOY_CLIENT_ID "$deploy_id"
 set_variable AZURE_PLAN_CLIENT_ID "$plan_id"
+
+# The deployment above replaced all app settings, so ADMIN_EMAILS is gone until the workflow runs.
+# On a first setup the workflow may not be on main yet; then this fails and the script still succeeds.
+if gh api --method POST "repos/{owner}/{repo}/actions/workflows/admin-access.yml/dispatches" -f ref=main >/dev/null 2>&1; then
+  echo "Started the \"Admin access\" workflow on main to apply the admin list."
+else
+  echo "Could not start the \"Admin access\" workflow. The next deploy, or running \"Admin access\" by hand, applies the admin list." >&2
+fi
 
 echo "Done. Site: https://$RECORD.$ZONE"

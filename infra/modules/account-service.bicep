@@ -48,6 +48,9 @@ resource acs 'Microsoft.Communication/communicationServices@2023-04-01' existing
   scope: resourceGroup(emailResourceGroup)
 }
 
+// Writing these settings replaces all of the site's settings, so it drops ADMIN_EMAILS (the admin
+// list). It is not declared here on purpose: the "Admin access" workflow sets it from a GitHub
+// secret, and infra/setup.sh starts that workflow after this template is applied.
 resource appSettings 'Microsoft.Web/staticSites/config@2024-04-01' = {
   parent: site
   name: 'appsettings'

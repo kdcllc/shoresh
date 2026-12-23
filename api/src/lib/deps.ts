@@ -1,5 +1,6 @@
 // Builds Deps once from the app settings. A missing setting is answered as 503 not-configured, never named.
 import type { HttpRequest, HttpResponseInit } from '@azure/functions';
+import { parseAdminEmails } from './admin';
 import { fail, guard } from './http';
 import { createAzureMailer, createConsoleMailer, LOCAL_CONSOLE } from './mailer';
 import type { Deps } from './ports';
@@ -26,6 +27,7 @@ export function buildDeps(env: Record<string, string | undefined> = process.env)
     now: () => new Date(),
     baseUrl,
     fetch: (...args) => fetch(...args),
+    adminEmails: parseAdminEmails(env.ADMIN_EMAILS),
   };
 }
 
