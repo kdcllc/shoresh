@@ -391,6 +391,8 @@ function firstYod(cells: RCell[], s: Spec, x: Ctx, notes: RuleId[]): RCell[] {
         } else if (s.tense === 'imperative') {
           cells.splice(k, 1);
           notes.push('yod.drops');
+        } else if (s.tense === 'infinitive' && c1.vowel === 'shva') {
+          delete c1.vowel;
         }
       } else if (s.tense === 'future' && pre) {
         pre.vowel = 'hiriq';

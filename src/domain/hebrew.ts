@@ -59,3 +59,12 @@ export function hasHebrew(s: string): boolean {
 export function hasNiqqud(s: string): boolean {
   return MARKS_TEST.test(s);
 }
+
+/**
+ * True when two spellings are the same word to a learner: the same letters and, when both are
+ * written with niqqud, the same niqqud.
+ */
+export function sameWord(a: string, b: string): boolean {
+  if (toSearchKey(a) !== toSearchKey(b)) return false;
+  return !hasNiqqud(a) || !hasNiqqud(b) || a.normalize('NFC') === b.normalize('NFC');
+}

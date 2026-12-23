@@ -243,6 +243,25 @@ describe('RootPage', () => {
     await waitFor(() => expect(within(seedItem(MIKHTAV)).getByText('Learned').parentElement).toHaveFocus());
   });
 
+  it('a word with the same letters and other niqqud is not Learned', async () => {
+    const me = await ensureDefaultLearner();
+    await addWord(me.id, input('כָּתֵב', 'something else', { root: 'כתב' }));
+    await renderAt('/roots/כתב');
+    await screen.findByRole('list', { name: 'Your words' });
+    expect(within(seedItem(KATAV)).queryByText('Learned')).toBeNull();
+    expect(within(seedItem(KATAV)).getByRole('button', { name: 'Add to my words' })).toBeEnabled();
+  });
+
+  it('leaves no Add button to tap twice while the list is read again', async () => {
+    const user = await renderAt('/roots/כתב');
+    await screen.findByText('None of your words has this root yet.');
+    const spy = vi.spyOn(dbModule, 'listWords').mockImplementation(() => new Promise(() => undefined));
+    await user.click(within(seedItem(MIKHTAV)).getByRole('button', { name: 'Add to my words' }));
+    expect(await within(seedItem(MIKHTAV)).findByText('Learned')).toBeInTheDocument();
+    expect(within(seedItem(MIKHTAV)).queryByRole('button', { name: 'Add to my words' })).toBeNull();
+    spy.mockRestore();
+  });
+
   it('only the word being added reads Adding…', async () => {
     const user = await renderAt('/roots/כתב');
     await screen.findByText('None of your words has this root yet.');
@@ -250,7 +269,7 @@ describe('RootPage', () => {
     const spy = vi.spyOn(dbModule, 'addWord').mockImplementation(
       () =>
         new Promise((resolve) => {
-          release = () => resolve({} as never);
+          release = () => resolve({ id: 'saved', hebrew: MIKHTAV, english: 'letter' } as never);
         }),
     );
     await user.click(within(seedItem(MIKHTAV)).getByRole('button', { name: 'Add to my words' }));

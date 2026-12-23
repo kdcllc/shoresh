@@ -302,7 +302,9 @@ function cocecDoer(x: Ctx): Built | null {
 }
 
 function profession(x: Ctx): Built | null {
-  if (!plainOrNun(x) || 'אע'.includes(x.L[1] as string)) return null;
+  // A middle י is a full consonant here (צַיָּר, דַּיָּג); a middle ו has no stated rule.
+  const middleYod = x.hollow && x.L[1] === 'י';
+  if ((!plainOrNun(x) && !middleYod) || 'אע'.includes(x.L[1] as string)) return null;
   const segol = 'הח'.includes(x.L[1] as string);
   const cells = [x.r(0, segol ? 'segol' : 'patah'), x.r(1, 'qamatz', { dagesh: true }), x.r(2)];
   return { cells, plural: withIm(cells), rules: ['noun.pattern_hint'] };

@@ -11,6 +11,11 @@ database for a moment: when the app updates itself, a flag in `sessionStorage` u
 `shoresh.updated` carries the "updated" message across the reload and is read once
 (`src/state/appUpdate.ts`).
 
+Browsers may clear a site's data when space runs low, and Safari also after a time without a
+visit. Once the device holds a word, the app asks the browser to keep its data
+(`src/data/keepStorage.ts`, `navigator.storage.persist()`), once per visit. The browser may ask
+the learner, or say no; signing in or exporting is still the only real backup.
+
 ## Database
 
 Dexie database name: `shoresh`, schema version `2`. Version 1 stays declared, so a database
