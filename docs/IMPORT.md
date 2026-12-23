@@ -80,8 +80,9 @@ This is the **Paste or file** tab.
 6. Press **Import N words**. Shoresh says "Added N words" with **Go to words** and **Start
    review**, and the paste box is emptied.
 
-Words go to the learner whose name is in the header. Switch learner first if you are
-importing for the other person; each learner's words stay separate.
+Words go to the learner whose name is in the header. If you are importing for the other
+person, open the panel from that name and switch learner first; each learner's words stay
+separate.
 
 Each imported word gets two review cards (Hebrew to English and English to Hebrew), due
 straight away, so the words show up on **Review**. Words with a root also show on

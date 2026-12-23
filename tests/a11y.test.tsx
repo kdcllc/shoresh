@@ -9,6 +9,9 @@ import { App } from '../src/App';
 import appSource from '../src/App.tsx?raw';
 import { addLearner, addWord, db, ensureDefaultLearner, saveStory, setSetting } from '../src/data/db';
 import type { Story, WordInput } from '../src/domain/types';
+import { GUIDE_SEEN_KEY } from '../src/features/welcome/GuidePage';
+import { openAccountMenu } from './helpers/accountMenu';
+import { FakeServer } from './helpers/fakeServer';
 
 // Small fixed forms, so these checks do not depend on the engine.
 vi.mock('../src/domain/morphology/nounForms', async (importOriginal) => ({
@@ -250,7 +253,7 @@ const ROUTES: Route[] = [
     path: () => '/settings',
     ready: async (mode) => {
       await screen.findByRole('heading', { level: 2, name: 'Learners' });
-      if (mode === 'seeded') await screen.findByRole('option', { name: 'Wife' });
+      if (mode === 'seeded') await within(await openAccountMenu()).findByRole('option', { name: 'Wife' });
     },
     hebrew: () => true,
   },
@@ -484,6 +487,48 @@ describe.each<Mode>(['seeded', 'empty'])('accessibility rules, %s data', (mode) 
       references: refs.problems,
       hebrew: hebrew.problems,
     }).toEqual({ headings: [], landmarks: [], title: [], names: [], ids: [], references: [], hebrew: [] });
+  });
+});
+
+describe('the open account panel', () => {
+  async function checkPanel(): Promise<void> {
+    const names = nameProblems();
+    const refs = referenceProblems();
+    // The pill's aria-controls is among the references.
+    expect(refs.checked).toBeGreaterThan(0);
+    expect({ names: names.problems, ids: idProblems(), references: refs.problems, hebrew: hebrewProblems().problems }).toEqual({
+      names: [],
+      ids: [],
+      references: [],
+      hebrew: [],
+    });
+  }
+
+  it('keeps the rules without accounts', async () => {
+    await seed();
+    render(<App router="memory" />);
+    await screen.findByText('3 words');
+    await openAccountMenu();
+    await checkPanel();
+  });
+
+  it('keeps the rules with accounts, with the email, Sign out and the confirmation', async () => {
+    const server = new FakeServer();
+    const device = server.device('phone');
+    await setSetting(GUIDE_SEEN_KEY, true);
+    render(<App router="memory" account="required" api={device.api} />);
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Email' }), { target: { value: 'learner@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send me a code' }));
+    const code = await screen.findByRole('textbox', { name: 'Code' });
+    fireEvent.change(code, { target: { value: server.codeFor('learner@example.com') } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    await within(await screen.findByRole('banner')).findByText('Me', { selector: 'bdi' });
+    await openAccountMenu();
+    await checkPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    await screen.findByRole('dialog', { name: 'Sign out?' });
+    await checkPanel();
+    expect(server.errors).toEqual([]);
   });
 });
 

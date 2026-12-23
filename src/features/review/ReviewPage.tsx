@@ -244,6 +244,8 @@ export function ReviewPage() {
     const current = card;
     function onKeyDown(e: KeyboardEvent) {
       if (e.altKey || e.ctrlKey || e.metaKey || fromField(e.target)) return;
+      // Nothing behind an open dialog or the account panel reacts, wherever the focus is.
+      if (document.querySelector('dialog[open], .account-panel') !== null) return;
       if (e.key === ' ' || e.code === 'Space') {
         // A focused button handles Space itself (it clicks); elsewhere Space shows the answer.
         if (e.target instanceof HTMLButtonElement) return;

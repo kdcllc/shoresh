@@ -62,8 +62,10 @@ Your words live in your browser first, so the app keeps working without a connec
 in with your email address: the app emails you a 6-digit code, and there is no password. The
 session lasts 30 days. One account holds all the learners on a device. While you are signed in,
 your words, reviews, stories and learners sync to it and stay in step on every device you
-sign in on. **Sign out** in Settings keeps the words on that device. **Delete my account**
-removes your account and the copy kept on the server; the words on the device stay.
+sign in on. The panel that opens from the learner's name at the top of every page shows the
+email you signed in with. **Sign out**, there and in Settings, keeps the words on that device.
+**Delete my account** removes your account and the copy kept on the server; the words on the
+device stay.
 
 The person who runs Shoresh can see your email address, when you joined, the last day you used
 Shoresh, when your last change synced, how many sign-ins are active, and how many learners,

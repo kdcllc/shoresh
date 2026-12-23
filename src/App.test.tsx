@@ -9,6 +9,7 @@ import { usePageTitle } from './components/usePageTitle';
 import { useUnsavedGuard } from './components/useUnsavedGuard';
 import { addLearner, db, ensureDefaultLearner, getSetting, setSetting } from './data/db';
 import { AppStateProvider } from './state/AppState';
+import { openAccountMenu } from '../tests/helpers/accountMenu';
 
 beforeEach(async () => {
   window.scrollTo = vi.fn();
@@ -85,7 +86,7 @@ describe('App', () => {
     const dana = await addLearner('Dana');
     render(<App router="memory" />);
     await screen.findByText('No words yet. Add the words you learned today.');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     expect(await within(screen.getByRole('banner')).findByText('Dana', { selector: 'bdi' })).toBeInTheDocument();
     await expect.poll(() => getSetting('activeLearnerId', null)).toBe(dana.id);
   });
@@ -171,6 +172,7 @@ describe('App shell', () => {
     expect(within(header).getByText('…', { selector: 'bdi' })).toBeInTheDocument();
     await waitLoaded();
     expect(header.querySelectorAll('bdi')).toHaveLength(1);
+    await openAccountMenu();
     expect(within(header).getByRole('combobox', { name: 'Switch learner' })).toBeInTheDocument();
     expect(within(header).getByRole('link', { name: 'Shoresh' })).toHaveAttribute('translate', 'no');
   });
