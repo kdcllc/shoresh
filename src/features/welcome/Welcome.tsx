@@ -3,6 +3,7 @@
 // reachable on a phone without passing a wall of text.
 
 import { Icon, type IconName } from '../../components/Icon';
+import { OwnerView } from './OwnerView';
 import { UsageRecording } from './UsageRecording';
 import './welcome.css';
 
@@ -44,13 +45,14 @@ export function WelcomeDetails() {
       <section aria-labelledby="welcome-kept">
         <h2 id="welcome-kept">What we keep</h2>
         <p>
-          We keep your email address, your learner names, your words, your reviews and your stories. To limit sign-in attempts we also keep a scrambled
+          We keep your email address, your learner names, your words, your reviews and your stories. We also keep the day you joined and the last day you used Shoresh. To limit sign-in attempts we also keep a scrambled
           form of your email address and of your network address. When you look a word up, only that word is sent to Pealim.
         </p>
         <p>
           You can delete your account in Settings. That removes your account, your learner names, words, reviews and stories from our
           server; the words on this device stay here.
         </p>
+        <OwnerView />
         <UsageRecording />
       </section>
     </div>

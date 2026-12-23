@@ -58,7 +58,7 @@ function fakeClient() {
       gate();
       return { status: 202 };
     }),
-    listEntities: vi.fn((options?: { queryOptions?: { filter?: string } }) => ({
+    listEntities: vi.fn((options?: { queryOptions?: { filter?: string; select?: string[] } }) => ({
       byPage: (settings?: { maxPageSize?: number; continuationToken?: string }) =>
         (async function* () {
           void options;
@@ -270,6 +270,24 @@ describe('query', () => {
     expect(await store.query('items', 'p')).toEqual({ entities: [], next: 'more' });
     state.pages = [Object.assign([], {}) as TablePage];
     expect(await store.query('items', 'p')).toEqual({ entities: [] });
+  });
+
+  it('asks Azure for the keys plus the selected properties only when select is given', async () => {
+    const { store, client, state } = build();
+    state.tableExists = true;
+    await store.query('items', 'p', { select: ['a', 'b'] });
+    expect(client.listEntities).toHaveBeenLastCalledWith({ queryOptions: { filter: "PartitionKey eq 'p'", select: ['PartitionKey', 'RowKey', 'a', 'b'] } });
+    await store.query('items', 'p', { select: [], seqAbove: 1 });
+    expect(client.listEntities).toHaveBeenLastCalledWith({ queryOptions: { filter: "PartitionKey eq 'p' and seq gt 1", select: ['PartitionKey', 'RowKey'] } });
+    await store.query('items', 'p');
+    expect(client.listEntities).toHaveBeenLastCalledWith({ queryOptions: { filter: "PartitionKey eq 'p'" } });
+  });
+
+  it('decodes a selected page that has no etag', async () => {
+    const { store, state } = build();
+    state.tableExists = true;
+    state.pages = [Object.assign([{ partitionKey: 'p', rowKey: 'a%2Fb', n: 4, gone: null }], {}) as TablePage];
+    expect(await store.query('items', 'p', { select: ['n', 'gone'] })).toStrictEqual({ entities: [{ partition: 'p', row: 'a/b', n: 4 }] });
   });
 
   it('asks for the page size and continuation it was given', async () => {

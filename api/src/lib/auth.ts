@@ -3,7 +3,7 @@
 //
 // Row layout (tables from ports.ts):
 //   codes    partition 'code'    row emailKey(email)  { salt, hash, expiresAt, attempts }
-//   accounts partition 'account' row accountId        { email, createdAt, deleting? }   (deleting: true while the account is being removed)
+//   accounts partition 'account' row accountId        { email, createdAt, lastActiveOn?, deleting? }   (lastActiveOn: the UTC day YYYY-MM-DD of the last signed-in request; deleting: true while the account is being removed)
 //   accounts partition 'email'   row emailKey(email)  { accountId }
 //   sessions partition 'session' row sha256(token)    { accountId, createdAt, endsAt }
 import { randomBytes, randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -114,6 +114,11 @@ async function deleteIfUnchanged(deps: Deps, entity: Entity): Promise<void> {
   }
 }
 
+/** The UTC day of a time, YYYY-MM-DD. */
+function utcDay(time: Date): string {
+  return time.toISOString().slice(0, 10);
+}
+
 export interface AccountRecord { accountId: string; email: string; deleting: boolean }
 
 function toRecord(entity: Entity): AccountRecord | undefined {
@@ -132,7 +137,7 @@ export async function findOrCreateAccount(deps: Deps, email: string): Promise<Ac
       if (record && !record.deleting) return record;
     }
     const accountId = randomUUID();
-    await deps.store.write('accounts', { kind: 'insert', entity: { partition: ACCOUNT_PARTITION, row: accountId, email, createdAt: deps.now().toISOString() } });
+    await deps.store.write('accounts', { kind: 'insert', entity: { partition: ACCOUNT_PARTITION, row: accountId, email, createdAt: deps.now().toISOString(), lastActiveOn: utcDay(deps.now()) } });
     try {
       if (link) {
         await deps.store.write('accounts', { kind: 'replace', entity: { partition: EMAIL_PARTITION, row: key, accountId, ...(link.etag !== undefined ? { etag: link.etag } : {}) } });
@@ -186,6 +191,15 @@ export async function requireAccount(
   const stored = await deps.store.get('accounts', ACCOUNT_PARTITION, session.accountId);
   const account = stored ? toRecord(stored) : undefined;
   if (!account || (account.deleting && !options.allowDeleting)) return signedOut;
+  const today = utcDay(deps.now());
+  if (!account.deleting && stored && stored.lastActiveOn !== today) {
+    // Best effort: the etag keeps this from reviving a removed row or clearing `deleting`; any failure is ignored.
+    try {
+      await deps.store.write('accounts', { kind: 'replace', entity: { ...stored, lastActiveOn: today } });
+    } catch {
+      // The request goes on.
+    }
+  }
   return { ok: true, value: { account, sessionEndsAt: new Date(session.endsAt), tokenHash } };
 }
 

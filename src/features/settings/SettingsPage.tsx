@@ -10,6 +10,8 @@ import { getThemeChoice, setThemeChoice, type ThemeChoice } from '../../state/th
 import { useBusy } from '../../state/appUpdate';
 import { download, fileSafe, localDate } from '../../state/AccountState';
 import { AccountSection } from '../account/AccountSection';
+import { AdminLink } from '../admin/AdminLink';
+import { OwnerView } from '../welcome/OwnerView';
 import { UsageRecording } from '../welcome/UsageRecording';
 import { AboutSection } from './AboutSection';
 import './settings.css';
@@ -444,7 +446,14 @@ export function SettingsPage() {
         <UsageRecording />
       </section>
 
+      <section className="card settings-card" aria-labelledby="settings-owner">
+        <h2 id="settings-owner">What the owner can see</h2>
+        <OwnerView />
+      </section>
+
       <AccountSection />
+
+      <AdminLink />
 
       <AboutSection />
     </section>

@@ -152,6 +152,23 @@ describe('MemoryStore query', () => {
     expect((await store.query('items', 'p', { seqAbove: 5 })).entities).toEqual([]);
   });
 
+  it('returns only the selected properties, without etag, and skips a property the row lacks', async () => {
+    const store = new MemoryStore();
+    await store.write('items', op('insert', ent('a', { name: 'x', secret: 's', seq: 4 })));
+    expect((await store.query('items', 'p')).entities[0]).toHaveProperty('secret');
+    expect((await store.query('items', 'p', { select: ['name', 'missing'] })).entities).toStrictEqual([{ partition: 'p', row: 'a', name: 'x' }]);
+  });
+
+  it('returns keys only for an empty select', async () => {
+    const store = await seeded(2);
+    expect((await store.query('items', 'p', { select: [] })).entities).toEqual([{ partition: 'p', row: '0001' }, { partition: 'p', row: '0002' }]);
+  });
+
+  it('still filters by seqAbove when seq is not selected', async () => {
+    const store = await seeded(4);
+    expect((await store.query('items', 'p', { seqAbove: 2, select: ['row'] })).entities).toEqual([{ partition: 'p', row: '0003' }, { partition: 'p', row: '0004' }]);
+  });
+
   it('leaves out rows with no numeric seq when filtering by seq', async () => {
     const store = await seeded(2);
     await store.write('items', op('insert', ent('9999', { seq: 'text' })));

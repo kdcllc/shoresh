@@ -255,6 +255,24 @@ const ROUTES: Route[] = [
     hebrew: () => true,
   },
   {
+    name: '/admin',
+    pattern: '/admin',
+    path: () => '/admin',
+    ready: async () => {
+      await screen.findByText('There is nothing at this address.');
+    },
+    hebrew: () => false,
+  },
+  {
+    name: '/admin/accounts/:id',
+    pattern: '/admin/accounts/:id',
+    path: () => '/admin/accounts/abc',
+    ready: async () => {
+      await screen.findByText('There is nothing at this address.');
+    },
+    hebrew: () => false,
+  },
+  {
     name: '* (not found)',
     pattern: '*',
     path: () => '/no/such/page',

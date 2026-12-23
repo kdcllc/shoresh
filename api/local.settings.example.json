@@ -6,6 +6,7 @@
     "TABLES_CONNECTION_STRING": "UseDevelopmentStorage=true",
     "ACS_CONNECTION_STRING": "local-console",
     "ACS_SENDER_ADDRESS": "noreply@localhost",
-    "APP_BASE_URL": "http://localhost:5173"
+    "APP_BASE_URL": "http://localhost:5173",
+    "ADMIN_EMAILS": "admin@example.com"
   }
 }

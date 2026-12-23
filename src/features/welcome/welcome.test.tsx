@@ -11,7 +11,9 @@ import { formOf } from '../help/helpContent';
 import { AppStateProvider } from '../../state/AppState';
 import { setBusy } from '../../state/busy';
 import { GuideAutoOpen } from './GuidePage';
+import { OwnerView } from './OwnerView';
 import { UsageRecording } from './UsageRecording';
+import { WelcomeDetails } from './Welcome';
 
 beforeEach(async () => {
   await db.delete();
@@ -136,5 +138,22 @@ describe('the usage recording text', () => {
     expect(link).toHaveAttribute('href', 'https://privacy.microsoft.com/privacystatement');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+});
+
+const OWNER_TEXT =
+  'The person who runs Shoresh can see your email address, when you joined, the last day you used Shoresh, when your last change synced, how many sign-ins are active, and how many learners, words, reviews and stories you have. The admin page does not show the words or stories themselves.';
+
+describe('what the owner can see', () => {
+  it('is one text that names each thing the owner sees and what the admin page leaves out', () => {
+    render(<OwnerView />);
+    expect(screen.getByText(OWNER_TEXT)).toBeInTheDocument();
+  });
+
+  it('shows on the welcome page under "What we keep", which also says the last day of use is kept', () => {
+    render(<WelcomeDetails />);
+    const kept = screen.getByRole('region', { name: 'What we keep' });
+    expect(within(kept).getByText(OWNER_TEXT)).toBeInTheDocument();
+    expect(kept).toHaveTextContent('We also keep the day you joined and the last day you used Shoresh.');
   });
 });

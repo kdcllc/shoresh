@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 // with the repository's node_modules linked in, so the script that ships is the script under test.
 
 const ROOT = resolve(__dirname, '../..');
-const FUNCTIONS = ['account', 'auth', 'health', 'pealim', 'sync'];
+const FUNCTIONS = ['account', 'auth', 'health', 'manage', 'pealim', 'sync'];
 
 let work = '';
 let deploy = '';

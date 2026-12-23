@@ -1,9 +1,11 @@
 name: Deploy
 
 # On every push to main (and on manual runs): check, apply infra/main.bicep, publish dist/ and the prebuilt API (api/deploy) and verify the live site.
-# The API settings are not applied here: infra/setup.sh creates them, and this workflow stops before publishing when one is missing.
+# The four API settings are not applied here: infra/setup.sh creates them, and this workflow stops before publishing when one is missing.
+# Only ADMIN_EMAILS is applied here, by infra/admin-emails.sh.
 # Reads: repository variables AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID and AZURE_DEPLOY_CLIENT_ID (set by infra/setup.sh; see docs/DEPLOY.md).
-# No secret is stored: the job signs in to Azure with OIDC and reads the deployment token at run time.
+# Reads one secret, ADMIN_EMAILS: the admin addresses, separated by commas. An empty or missing secret means no admins.
+# Azure sign-in stores no secret: the job signs in with OIDC and reads the deployment token at run time.
 on:
   push:
     branches: [main]
@@ -109,6 +111,11 @@ jobs:
             echo "::error::The site is missing these app settings:$missing. The owner must run infra/setup.sh, then re-run this workflow."
             exit 1
           fi
+
+      - name: Apply the admin list
+        env:
+          ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+        run: infra/admin-emails.sh
 
       - name: Read the deployment token
         id: token

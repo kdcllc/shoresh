@@ -100,7 +100,7 @@ export class MemoryStore implements TableStore {
   async query(
     table: TableName,
     partition: string,
-    options: { seqAbove?: number; limit?: number; next?: string } = {},
+    options: { seqAbove?: number; limit?: number; next?: string; select?: readonly string[] } = {},
   ): Promise<{ entities: Entity[]; next?: string }> {
     const limit = options.limit ?? DEFAULT_LIMIT;
     const rows = [...(this.tables.get(table)?.get(partition)?.values() ?? [])]
@@ -112,6 +112,13 @@ export class MemoryStore implements TableStore {
       .sort((a, b) => (a.row < b.row ? -1 : a.row > b.row ? 1 : 0));
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    return rows.length > limit && last ? { entities: page.map((e) => ({ ...e })), next: last.row } : { entities: page.map((e) => ({ ...e })) };
+    const { select } = options;
+    const shape = (entity: Entity): Entity => {
+      if (select === undefined) return { ...entity };
+      const picked: Entity = { partition: entity.partition, row: entity.row };
+      for (const name of select) if (name !== 'partition' && name !== 'row' && name !== 'etag' && entity[name] !== undefined) picked[name] = entity[name];
+      return picked;
+    };
+    return rows.length > limit && last ? { entities: page.map(shape), next: last.row } : { entities: page.map(shape) };
   }
 }

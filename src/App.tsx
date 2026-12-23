@@ -16,6 +16,7 @@ import { EmptyState } from './components/EmptyState';
 import { Nav } from './components/Nav';
 import { ToastProvider } from './components/Toast';
 import { usePageTitle } from './components/usePageTitle';
+import { AdminRoute } from './features/admin/AdminRoute';
 import { SignInPage } from './features/account/SignInPage';
 import { LearnerMovedToast, SyncNotice } from './features/account/SyncNotice';
 import { ReviewPage } from './features/review/ReviewPage';
@@ -50,6 +51,7 @@ export interface AppProps {
 }
 
 function NotFound() {
+  usePageTitle('Page not found');
   return (
     <section>
       <h1>Page not found</h1>
@@ -85,6 +87,8 @@ function buildRoutes(): RouteObject[] {
         page('/guide', 'Guide', <GuidePage />),
         page('/help', 'Help', <HelpPage />),
         page('/settings', 'Settings', <SettingsPage />),
+        page('/admin', 'Admin', <AdminRoute page="accounts" notFound={<NotFound />} />),
+        page('/admin/accounts/:id', 'Account', <AdminRoute page="account" notFound={<NotFound />} />),
         page('*', 'Page not found', <NotFound />),
       ],
     },
