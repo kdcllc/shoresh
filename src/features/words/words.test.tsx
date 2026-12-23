@@ -8,6 +8,7 @@ import { AppStateProvider } from '../../state/AppState';
 import { WordsPage } from './WordsPage';
 import { addLearner, addWord, db, ensureDefaultLearner, listWords } from '../../data/db';
 import type { WordInput } from '../../domain/types';
+import { openAccountMenu } from '../../../tests/helpers/accountMenu';
 
 // Original test words with full niqqud.
 const SEFER = 'סֵפֶר'; // book
@@ -304,7 +305,7 @@ describe('WordsPage', () => {
     const user = await renderApp();
     expect(await screen.findByText('2 cards due')).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     expect(await screen.findByText('All caught up. Nothing is due right now.')).toBeInTheDocument();
     expect(screen.queryByText('2 cards due')).not.toBeInTheDocument();
   });
@@ -457,12 +458,12 @@ describe('WordsPage', () => {
     const user = await renderApp();
     await screen.findByText('1 word');
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     expect(await screen.findByText(EMPTY)).toBeInTheDocument();
     expect(within(screen.getByRole('banner')).getByText('Dana', { selector: 'bdi' })).toBeInTheDocument();
     expect(listedHebrew()).toEqual([]);
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), me.id);
+    await user.selectOptions(await openAccountMenu(user), me.id);
     expect(await screen.findByText('1 word')).toBeInTheDocument();
     expect(listedHebrew()).toEqual([SEFER]);
   });

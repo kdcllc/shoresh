@@ -11,6 +11,7 @@ import { isBusy, whenIdle } from '../../state/busy';
 import { AppStateProvider, useAppState } from '../../state/AppState';
 import { ReviewPage } from './ReviewPage';
 import type { ReviewDirection, ReviewState, WordInput } from '../../domain/types';
+import { learnerPill, openAccountMenu } from '../../../tests/helpers/accountMenu';
 
 vi.mock('../../data/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../data/db')>();
@@ -317,7 +318,7 @@ describe('ReviewPage', () => {
     await user.click(screen.getByRole('button', { name: 'Easy' }));
     await screen.findByText('2 of 2');
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     expect(await screen.findByText(EMPTY)).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Session done' })).not.toBeInTheDocument();
   });
@@ -335,7 +336,7 @@ describe('ReviewPage', () => {
     }
     expect(await screen.findByRole('heading', { name: 'Session done' })).toBeInTheDocument();
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     expect(await screen.findByText('1 of 2')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Session done' })).not.toBeInTheDocument();
     for (const n of [1, 2]) {
@@ -414,7 +415,7 @@ describe('ReviewPage', () => {
       return original(...args);
     }) as unknown as typeof db.transaction);
     await user.keyboard('3');
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     expect(await screen.findByText('1 of 2')).toBeInTheDocument();
 
     release();
@@ -445,7 +446,7 @@ describe('ReviewPage', () => {
       return original(...args);
     }) as unknown as typeof db.transaction);
     await user.click(screen.getByRole('button', { name: 'Good' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     expect(await screen.findByText('1 of 2')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Show answer' }));
     expect(await screen.findByRole('button', { name: 'Easy' })).toBeInTheDocument();
@@ -625,6 +626,84 @@ describe('a sync while the learner is busy', () => {
     } as unknown as ApiClient;
     return { api, server };
   }
+
+  /** A review with the answer of the first card showing, on a signed-in device. */
+  async function answerShown() {
+    const word = await oneWordTwoCards();
+    const { api } = await signedInDevice();
+    const user = userEvent.setup();
+    render(<App router="memory" account="required" api={api} initialPath="/review" />);
+    await screen.findByText('1 of 2');
+    await user.click(screen.getByRole('button', { name: 'Show answer' }));
+    await screen.findByRole('group', { name: 'Grade' });
+    return { word, user };
+  }
+
+  /** The key graded nothing: after time enough for a save, the same card and no saved answer. */
+  async function expectNotGraded(wordId: string) {
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText('1 of 2')).toBeInTheDocument();
+    expect((await review(wordId, 'he-en')).repetitions).toBe(0);
+  }
+
+  async function expectGradedBy3(user: ReturnType<typeof userEvent.setup>, wordId: string) {
+    await user.keyboard('3');
+    expect(await screen.findByText('2 of 2')).toBeInTheDocument();
+    await waitFor(async () => expect((await review(wordId, 'he-en')).repetitions).toBe(1));
+  }
+
+  it('grades nothing by key while the sign-out confirmation is open, and again after it is closed', async () => {
+    const { word, user } = await answerShown();
+    await openAccountMenu(user);
+    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Sign out?' });
+    await user.keyboard('3');
+    await expectNotGraded(word.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await user.keyboard('{Escape}');
+    expect(document.querySelector('.account-panel')).toBeNull();
+    await expectGradedBy3(user, word.id);
+  });
+
+  it('grades nothing by key while any dialog is open', async () => {
+    const { word, user } = await answerShown();
+    const dialog = document.body.appendChild(document.createElement('dialog'));
+    dialog.setAttribute('open', '');
+    await user.keyboard('3');
+    await expectNotGraded(word.id);
+    dialog.remove();
+    await expectGradedBy3(user, word.id);
+  });
+
+  it('grades nothing by key while the account panel is open, with the focus on the pill or on Sign out', async () => {
+    const { word, user } = await answerShown();
+    await openAccountMenu(user);
+    expect(learnerPill()).toHaveFocus();
+    await user.keyboard('3');
+    await expectNotGraded(word.id);
+    act(() => screen.getByRole('button', { name: 'Sign out' }).focus());
+    await user.keyboard('3');
+    await expectNotGraded(word.id);
+    await user.click(learnerPill());
+    await expectGradedBy3(user, word.id);
+  });
+
+  it('does not show the answer by Space while the account panel is open', async () => {
+    await oneWordTwoCards();
+    const { api } = await signedInDevice();
+    const user = userEvent.setup();
+    render(<App router="memory" account="required" api={api} initialPath="/review" />);
+    await screen.findByText('1 of 2');
+    await openAccountMenu(user);
+    act(() => learnerPill().blur());
+    expect(document.body).toHaveFocus();
+    await user.keyboard(' ');
+    expect(screen.queryByRole('group', { name: 'Grade' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    act(() => learnerPill().blur());
+    await user.keyboard(' ');
+    expect(await screen.findByRole('group', { name: 'Grade' })).toBeInTheDocument();
+  });
 
   /** Makes the next sync pull `changes`, and waits until the rows are stored. */
   async function pullNow(server: { changes: SyncChange[]; seq: number }, changes: SyncChange[], stored: () => Promise<unknown>) {

@@ -6,6 +6,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import { addWord, db, ensureDefaultLearner, listStories } from '../src/data/db';
+import { openAccountMenu } from './helpers/accountMenu';
 
 // Original test words with full niqqud.
 const KATAV = 'כָּתַב'; // he wrote / to write (seed verb of the root כתב)
@@ -211,7 +212,7 @@ describe('learner journey across screens', () => {
     await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Wife');
     await user.click(screen.getByRole('button', { name: 'Add learner' }));
     expect(await screen.findByText('Wife', { selector: '.notice bdi' })).toBeInTheDocument();
-    const switcher = screen.getByRole('combobox', { name: 'Switch learner' });
+    const switcher = await openAccountMenu(user);
     await within(switcher).findByRole('option', { name: 'Wife' });
     await user.selectOptions(switcher, 'Wife');
     await waitLearner('Wife');
@@ -225,7 +226,7 @@ describe('learner journey across screens', () => {
     expect(screen.queryByRole('list', { name: 'Your roots' })).not.toBeInTheDocument();
 
     // Switching back shows the first learner's word again: nothing was lost.
-    await user.selectOptions(switcher, 'Me');
+    await user.selectOptions(await openAccountMenu(user), 'Me');
     await waitLearner('Me');
     await go(user, 'Words');
     expect(await screen.findByText('1 word')).toBeInTheDocument();

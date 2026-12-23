@@ -11,6 +11,7 @@ import { APP_BUILD, APP_VERSION, UPDATED_KEY } from '../../state/appUpdate';
 import { whenIdle } from '../../state/busy';
 import { UpdatedNotice } from './AboutSection';
 import type { ExportFile, WordInput } from '../../domain/types';
+import { openAccountMenu } from '../../../tests/helpers/accountMenu';
 
 // Original test words with full niqqud.
 const SEFER = 'סֵפֶר'; // book
@@ -327,7 +328,7 @@ describe('SettingsPage', () => {
     await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Dana');
     await user.click(screen.getByRole('button', { name: 'Add learner' }));
     expect(await within(list).findByText('Dana')).toBeInTheDocument();
-    expect(within(screen.getByRole('combobox', { name: 'Switch learner' })).getByRole('option', { name: 'Dana' })).toBeInTheDocument();
+    expect(within(await openAccountMenu(user)).getByRole('option', { name: 'Dana' })).toBeInTheDocument();
     expect((await listLearners()).map((l) => l.name)).toEqual(['Avi', 'Dana']);
     // Adding a learner does not switch to it.
     expect(banner().getByText('Avi', { selector: 'bdi' })).toBeInTheDocument();

@@ -245,10 +245,11 @@ a {
   background: var(--accent-soft);
   border-radius: var(--radius-pill);
   font-size: 0.9rem;
+  border: 0;
   transition: background-color var(--motion) ease;
 }
 
-.learner-pill > :not(select) {
+.learner-pill > bdi {
   min-inline-size: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -264,28 +265,57 @@ a {
   transform: rotate(90deg);
 }
 
-.learner-pill select {
-  position: absolute;
-  inset: 0;
-  inline-size: 100%;
-  block-size: 100%;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.learner-pill:focus-within {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
+.learner-pill:disabled {
+  cursor: default;
 }
 
 @media (hover: hover) {
-  .learner-pill:hover {
+  .learner-pill:hover:not(:disabled) {
     background: var(--sunken);
   }
 }
 
-.learner-pill:active {
+.learner-pill:active:not(:disabled) {
   background: var(--sunken);
+}
+
+/* The panel of the pill lies under the header, over the page and the bottom bar. It is placed on
+   the header, not the pill, so it stays inside the window when the pill wraps to the start. */
+.app-header {
+  position: relative;
+}
+
+.account-panel {
+  position: absolute;
+  inset-block-start: calc(100% - var(--space-1));
+  inset-inline-end: var(--space-4);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  inline-size: min(20rem, 100% - 2 * var(--space-4));
+  /* 8rem: the header above. A lower window scrolls the panel. */
+  max-block-size: calc(100vh - 8rem);
+  max-block-size: calc(100dvh - 8rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+/* A scrolling panel must not squeeze its parts. */
+.account-panel > * {
+  flex: none;
+  margin-block: 0;
+}
+
+.account-panel-who bdi {
+  display: block;
+  font-weight: 600;
 }
 
 .app-main {

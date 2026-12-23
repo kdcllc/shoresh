@@ -10,6 +10,7 @@ import { App } from '../src/App';
 import { addLearner, addWord, db, ensureDefaultLearner, listLearners, listWords } from '../src/data/db';
 import type { PealimResult } from '../src/domain/api';
 import type { ReviewDirection } from '../src/domain/types';
+import { openAccountMenu } from './helpers/accountMenu';
 
 // The lookup tab talks to a fake API client; saveImport can be held open to switch learner mid-save.
 const fake = vi.hoisted(() => ({
@@ -227,7 +228,7 @@ describe('importing a pasted Pealim dictionary table', () => {
     await user.type(screen.getByRole('textbox', { name: 'New learner name' }), 'Wife');
     await user.click(screen.getByRole('button', { name: 'Add learner' }));
     expect(await screen.findByText('Wife', { selector: '.notice bdi' })).toBeInTheDocument();
-    const switcher = screen.getByRole('combobox', { name: 'Switch learner' });
+    const switcher = await openAccountMenu(user);
     await within(switcher).findByRole('option', { name: 'Wife' });
     await waitLearner('Me');
 
@@ -245,7 +246,7 @@ describe('importing a pasted Pealim dictionary table', () => {
     expect(await listWords(me.id)).toHaveLength(3);
 
     // --- Switch to "Wife": Words, Roots and Review are empty.
-    await user.selectOptions(switcher, 'Wife');
+    await user.selectOptions(await openAccountMenu(user), 'Wife');
     await waitLearner('Wife');
     await go(user, 'Words');
     expect(await screen.findByText(NO_WORDS)).toBeInTheDocument();
@@ -258,7 +259,7 @@ describe('importing a pasted Pealim dictionary table', () => {
     expect(await db.reviews.where('learnerId').equals(wife.id).count()).toBe(0);
 
     // Switching back shows the imported words again.
-    await user.selectOptions(switcher, 'Me');
+    await user.selectOptions(await openAccountMenu(user), 'Me');
     await waitLearner('Me');
     await go(user, 'Words');
     expect(await screen.findByText('3 words')).toBeInTheDocument();
@@ -359,14 +360,14 @@ describe('looking words up on Pealim', () => {
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
 
     // For Dana the other spelling is owned, and only that one.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     await waitFor(() => expect(entryItem('chadar')).toHaveTextContent('Already have'));
     expect(entryItem('cheder')).not.toHaveTextContent('Already have');
     expect(screen.getAllByText('Already have')).toHaveLength(1);
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
 
     // Back to the first learner: owned as before.
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), me.id);
+    await user.selectOptions(await openAccountMenu(user), me.id);
     await waitFor(() => expect(entryItem('cheder')).toHaveTextContent('Already have'));
     expect(entryItem('chadar')).not.toHaveTextContent('Already have');
   });
@@ -390,7 +391,7 @@ describe('looking words up on Pealim', () => {
       release = resolve;
     });
     fake.plan = (id) => (id === dana.id ? held : null);
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     await new Promise((r) => setTimeout(r, 100));
     expect(screen.queryByText('Already have')).not.toBeInTheDocument();
     release();
@@ -417,7 +418,7 @@ describe('looking words up on Pealim', () => {
     await lookUpWords(user, 'room');
     await screen.findByText('chadar');
 
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     await waitFor(() => expect(entryItem('chadar')).toHaveTextContent('Already have'));
     release();
     await new Promise((r) => setTimeout(r, 100));
@@ -442,7 +443,7 @@ describe('looking words up on Pealim', () => {
       finish = resolve;
     });
     await user.click(screen.getByRole('button', { name: 'Add 1 word' }));
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Switch learner' }), dana.id);
+    await user.selectOptions(await openAccountMenu(user), dana.id);
     finish();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Adding…' })).not.toBeInTheDocument());
 

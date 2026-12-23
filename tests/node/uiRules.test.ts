@@ -22,7 +22,7 @@ const REM = 16;
 /** `white-space: nowrap` is allowed on `.visually-hidden` and on exactly these selectors. */
 const NOWRAP_VISUALLY_HIDDEN = '.visually-hidden';
 const NOWRAP_ALLOWED = [
-  '.learner-pill > :not(select)', // the learner pill keeps its name on one line (src/styles.css)
+  '.learner-pill > bdi', // the learner pill keeps its name on one line (src/styles.css)
   '.main-nav a', // bottom-bar labels stay on one line (src/styles.css)
   '.import-table th', // the preview table scrolls nowhere; its headings stay short (src/features/words/import.css)
   '.import-table td:nth-child(5)', // the short part-of-speech cell, only on wide screens (src/features/words/import.css)

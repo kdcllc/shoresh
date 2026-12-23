@@ -1,8 +1,8 @@
-// App header (brand and learner switcher) and the main navigation, which is a bottom bar
+// App header (brand and account menu) and the main navigation, which is a bottom bar
 // on narrow screens (see styles.css).
 
 import { Link, useLocation } from 'react-router-dom';
-import { useAppState } from '../state/AppState';
+import { AccountMenu } from './AccountMenu';
 import { Icon, type IconName } from './Icon';
 
 interface NavItem {
@@ -21,7 +21,6 @@ const ITEMS: readonly NavItem[] = [
 ];
 
 export function Nav() {
-  const { learner, learners, switchLearner } = useAppState();
   const { pathname } = useLocation();
 
   return (
@@ -31,26 +30,7 @@ export function Nav() {
           Shoresh
         </Link>
         <div className="header-end">
-          <div className="learner-switch">
-            <span className="learner-pill">
-              <Icon name="learner" size={20} />
-              <bdi>{learner ? learner.name : '…'}</bdi>
-              <Icon name="chevron" size={16} className="learner-chevron" />
-              <select
-                aria-label="Switch learner"
-                value={learner?.id ?? ''}
-                disabled={learner === null}
-                onChange={(e) => void switchLearner(e.target.value)}
-              >
-                {learner === null && <option value="">Loading…</option>}
-                {learners.map((l) => (
-                  <option key={l.id} value={l.id}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </span>
-          </div>
+          <AccountMenu />
           <Link to="/help" className="help-link" aria-label="Help" aria-current={pathname.startsWith('/help') ? 'page' : undefined}>
             <Icon name="help" size={22} />
           </Link>
