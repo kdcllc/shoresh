@@ -497,6 +497,32 @@ describe('fixes found by probing', () => {
     await user.click(first as HTMLElement);
     const card = (first as HTMLElement).closest('.word-status') as HTMLElement;
     expect(await within(card).findByText('You are offline, so the lookup stopped. Retry when you are back online.')).toBeTruthy();
+    // The check bar above does not say it a second time.
+    expect(screen.getAllByText('You are offline, so the lookup stopped. Retry when you are back online.')).toHaveLength(1);
+  });
+
+  it('says the offline message once after Check all on the Nouns tab, in the check bar', async () => {
+    const user = await renderAt('/build?root=כתב');
+    await user.click(await screen.findByRole('tab', { name: 'Nouns' }));
+    lookUp.mockRejectedValue(new ApiError(0, 'offline'));
+    await user.click(screen.getByRole('button', { name: 'Check all' }));
+    const message = await screen.findByText('You are offline, so the lookup stopped. Retry when you are back online.');
+    expect(message.closest('.check-bar')).not.toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  it('reads out only the progress line during Check all', async () => {
+    const user = await renderAt('/build?root=כתב');
+    await user.click(await screen.findByRole('tab', { name: 'Nouns' }));
+    const panel = screen.getByRole('tabpanel', { name: 'Nouns' });
+    const lines = () => Array.from(panel.querySelectorAll('.status-line'), (el) => el.getAttribute('aria-live'));
+    lookUp.mockImplementation(() => new Promise(() => undefined));
+    expect(new Set(lines())).toEqual(new Set(['polite']));
+    await user.click(within(panel).getByRole('button', { name: 'Check all' }));
+    await within(panel).findByText('Checking on Pealim…');
+    expect(new Set(lines())).toEqual(new Set(['off']));
+    expect(within(panel).getAllByRole('status').map((el) => el.textContent)).toEqual([expect.stringMatching(/^Checking 0 of \d+$/)]);
+    await user.click(within(panel).getByRole('button', { name: 'Stop' }));
   });
 
   it('calls a verb built-in only while the table has its spelling', async () => {
@@ -599,6 +625,21 @@ describe('saving and holding a run', () => {
     expect(saved?.root).toBe('כתב');
     expect(await db.reviews.where('wordId').equals(saved?.id ?? '').count()).toBe(2);
     expect(await openStatus().findByText('Learned')).toBeTruthy();
+  });
+
+  it('leaves no Add button to tap twice while the list is read again', async () => {
+    const user = await renderAt('/build?root=כתב');
+    const add = await openStatus().findByRole('button', { name: 'Add to my words' });
+    let open: () => void = () => undefined;
+    slowList.release = new Promise<void>((resolve) => (open = resolve));
+    await user.click(add);
+    expect(await openStatus().findByText('Learned')).toBeTruthy();
+    expect(openStatus().queryByRole('button', { name: 'Add to my words' })).toBeNull();
+    slowList.release = null;
+    await act(async () => {
+      open();
+    });
+    expect(await listWords(await me())).toHaveLength(1);
   });
 
   it('saves a found word when the learner owns the same letters with other niqqud', async () => {

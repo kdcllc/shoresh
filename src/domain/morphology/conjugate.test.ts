@@ -825,3 +825,16 @@ describe('the notes about the "a" of the future, listed by hand', () => {
     expect(table('אכל', 'paal').forms.imperativeFp?.hebrew).toBe(nfc('אֱכוֹלְנָה'));
   });
 });
+
+describe('a first י that drops, with a regular infinitive', () => {
+  it('leaves no shva under the silent י', () => {
+    const infinitive = (facts: Partial<VerbFacts>) => {
+      const r = conjugate('ירש', 'paal', facts);
+      return r.ok ? r.conjugation.forms.infinitive?.hebrew : undefined;
+    };
+    const expected = 'לִירוֹשׁ'.normalize('NFC');
+    expect(infinitive({ firstLetter: 'drops', infinitive: 'regular' })).toBe(expected);
+    expect(infinitive({ firstLetter: 'stays', infinitive: 'regular' })).toBe(expected);
+    expect(infinitive({ firstLetter: 'drops', infinitive: 'short' })).toBe('לָרֶשֶׁת'.normalize('NFC'));
+  });
+});

@@ -5,7 +5,7 @@ import { HebrewText } from '../../components/HebrewText';
 import { labelOf, type View } from './wordLabels';
 
 export function WordStatus({
-  view, kind, irregular, ready, owned, adding, addFailed, running, extra, choices, hideFailure, onCheck, onAdd,
+  view, kind, irregular, ready, owned, adding, addFailed, running, extra, choices, hideFailure, quiet, onCheck, onAdd,
 }: {
   view: View;
   kind: 'verb' | 'noun';
@@ -23,6 +23,8 @@ export function WordStatus({
   choices?: boolean;
   /** A failure already shown elsewhere on the screen. */
   hideFailure?: string | null;
+  /** Several words are being checked: changes are not read out, the progress line is. */
+  quiet?: boolean;
   onCheck: (id: string) => void;
   onAdd: (view: View) => void;
 }) {
@@ -33,7 +35,7 @@ export function WordStatus({
   const label = check?.state === 'done' && !match ? 'Possible word, not confirmed' : labelOf(view);
   return (
     <div className="word-status" id={`status-${view.id}`} tabIndex={-1}>
-      <p className="status-line" aria-live="polite">
+      <p className="status-line" aria-live={quiet ? 'off' : 'polite'}>
         <span className={`badge status-${seed ? 'built' : match ? 'found' : 'possible'}`}>{label}</span>
         {check?.state === 'done' && !match && (
           <>
@@ -68,8 +70,8 @@ export function WordStatus({
           {check.failure}
         </p>
       )}
-      {check?.state === 'waiting' && <p role="status">Pealim is busy. Waiting {check.waitSeconds} seconds…</p>}
-      {check?.state === 'loading' && <p role="status">{check.results.length > 0 ? 'Trying other spellings…' : 'Checking on Pealim…'}</p>}
+      {check?.state === 'waiting' && <p role={quiet ? undefined : 'status'}>Pealim is busy. Waiting {check.waitSeconds} seconds…</p>}
+      {check?.state === 'loading' && <p role={quiet ? undefined : 'status'}>{check.results.length > 0 ? 'Trying other spellings…' : 'Checking on Pealim…'}</p>}
       <div className="status-actions">
         {!seed && !match && (!check || check.state === 'failed') && (
           <button type="button" className="button" disabled={running} onClick={() => onCheck(view.id)}>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasHebrew, hasNiqqud, normalizeFinals, stripNiqqud, toSearchKey } from './hebrew';
+import { hasHebrew, hasNiqqud, normalizeFinals, sameWord, stripNiqqud, toSearchKey } from './hebrew';
 
 const cp = (code: number): string => String.fromCodePoint(code);
 
@@ -178,5 +178,19 @@ describe('hasNiqqud', () => {
     for (const code of KEPT_NEIGHBOURS) {
       expect(hasNiqqud(`א${cp(code)}`), code.toString(16)).toBe(false);
     }
+  });
+});
+
+describe('sameWord', () => {
+  it('compares niqqud only when both spellings have it', () => {
+    expect(sameWord('סֵפֶר', 'ספר')).toBe(true);
+    expect(sameWord('ספר', 'סֵפֶר')).toBe(true);
+    expect(sameWord('סֵפֶר', 'סֵפֶר')).toBe(true);
+    expect(sameWord('סֵפֶר', 'סַפָּר')).toBe(false);
+    expect(sameWord('ספר', 'שיר')).toBe(false);
+  });
+
+  it('ignores the order in which the marks of a letter are stored', () => {
+    expect(sameWord('\u05D1\u05BC\u05B7', '\u05D1\u05B7\u05BC')).toBe(true);
   });
 });

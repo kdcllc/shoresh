@@ -11,7 +11,7 @@ import { useToast } from '../../components/Toast';
 import { addWord, listWords } from '../../data/db';
 import { planImport, saveImport } from '../../data/importWords';
 import type { PealimResult } from '../../domain/api';
-import { hasNiqqud, toSearchKey } from '../../domain/hebrew';
+import { sameWord } from '../../domain/hebrew';
 import { parseImport } from '../../domain/importParse';
 import { conjugate } from '../../domain/morphology/conjugate';
 import { defaultFacts } from '../../domain/morphology/rootClass';
@@ -122,7 +122,7 @@ export function BuildPage() {
   const chosen = chosenState.root === (root ?? '') ? chosenState : emptyChosen(root ?? '');
   const [selected, setSelected] = useState<{ binyan: Binyan; slot: FormSlot } | null>(null);
   const [showFormal, setShowFormal] = useState(false);
-  const [owned, setOwned] = useState<{ learnerId: string; keys: Set<string>; hebrews: string[] } | null>(null);
+  const [owned, setOwned] = useState<{ learnerId: string; hebrews: string[] } | null>(null);
   const [reload, setReload] = useState(0);
   const [adding, setAdding] = useState<string | null>(null);
   const [addFailed, setAddFailed] = useState<string | null>(null);
@@ -136,7 +136,7 @@ export function BuildPage() {
     if (learnerId === undefined) return;
     let cancelled = false;
     void listWords(learnerId).then((all) => {
-      if (!cancelled) setOwned({ learnerId, keys: new Set(all.map((w) => w.searchKey)), hebrews: all.map((w) => w.hebrew) });
+      if (!cancelled) setOwned({ learnerId, hebrews: all.map((w) => w.hebrew) });
     });
     return () => {
       cancelled = true;
@@ -210,11 +210,7 @@ export function BuildPage() {
 
   const isOwned = (hebrew: string): boolean => {
     if (owned === null || owned.learnerId !== learnerId) return false;
-    const key = toSearchKey(hebrew);
-    if (!owned.keys.has(key)) return false;
-    return owned.hebrews.some(
-      (h) => toSearchKey(h) === key && (h.normalize('NFC') === hebrew.normalize('NFC') || !hasNiqqud(h) || !hasNiqqud(hebrew)),
-    );
+    return owned.hebrews.some((h) => sameWord(h, hebrew));
   };
 
   function setFact(scope: 'verbs' | 'nouns', name: FactName, value: FactValue | undefined) {
@@ -254,6 +250,8 @@ export function BuildPage() {
       ? BINYANIM.filter((b) => !seedVerb(b.id)).map((b) => verbItem(b.id))
       : nounRows.map(nounItem)
   ).filter((i): i is CheckItem => i !== null && (checks[i.id] === undefined || checks[i.id]?.state === 'failed'));
+  /** The current or last run was for several words: the check bar speaks for all of them. */
+  const manyChecked = progress.total > 1;
   const runCheck = (items: CheckItem[]) => void check(items);
 
   async function onAdd(view: View) {
@@ -272,6 +270,8 @@ export function BuildPage() {
         added = (await saveImport(learnerId, rows, 'Pealim', { distinguishNiqqud: true })).added;
       } else return;
       focusAfter.current = view.id;
+      // Learned at once: until the list is read again, a second tap must not find the button.
+      if (added > 0) setOwned((prev) => (prev?.learnerId === learnerId ? { ...prev, hebrews: [...prev.hebrews, hebrew] } : prev));
       toast.show(
         added > 0 ? (
           <>
@@ -304,7 +304,8 @@ export function BuildPage() {
         running={running}
         extra={extra}
         choices={kind === 'verb' ? hasChoices : undefined}
-        hideFailure={kind === 'verb' ? stopMessage : undefined}
+        hideFailure={kind === 'verb' || manyChecked ? stopMessage : undefined}
+        quiet={running && manyChecked}
         onCheck={() => {
           if (!item) return;
           // The button goes at once: focus moves to the status, which stays and is read out when it changes.
@@ -331,6 +332,9 @@ export function BuildPage() {
   });
   const openView = verbView(binyan);
 
+  // After a check of one noun its card says why it failed; the bar does not say it a second time.
+  const saidOnCard =
+    tab === 'nouns' && !manyChecked && nounRows.some((r) => checks[r.id]?.state === 'failed' && checks[r.id]?.failure === stopMessage);
   const checkBar = (
     <div className="check-bar">
       {running ? (
@@ -354,7 +358,7 @@ export function BuildPage() {
           </span>
         </>
       )}
-      {stopMessage !== null && (
+      {stopMessage !== null && !saidOnCard && (
         <p className="error" role="alert">
           {stopMessage}
         </p>

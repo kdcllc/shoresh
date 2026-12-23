@@ -289,6 +289,15 @@ describe('details by root type', () => {
     for (const root of ['שאל', 'שער']) expect(buildNouns(root).notBuilt.map((p) => p.id)).toContain('profession');
   });
 
+  it('gives Ca22aC for a middle י, which is a full consonant, and nothing for a middle ו', () => {
+    expect(sing('ציר', 'profession')).toBe(nfc('צַיָּר'));
+    expect(plur('ציר', 'profession')).toBe(nfc('צַיָּרִים'));
+    expect(sing('טיס', 'profession')).toBe(nfc('טַיָּס'));
+    expect(sing('דיג', 'profession')).toBe(nfc('דַּיָּג'));
+    expect(sing('חיט', 'profession')).toBe(nfc('חַיָּט'));
+    expect(buildNouns('קומ').notBuilt.map((p) => p.id)).toContain('profession');
+  });
+
   it('notes the hataf repair only where one happened, and gives תּוֹאַר', () => {
     const rules = (root: string, id: string) => find(root, id)?.rules ?? [];
     expect(rules('עבד', 'heccec')).toContain('guttural.hataf');
