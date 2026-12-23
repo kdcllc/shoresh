@@ -84,6 +84,14 @@ describe('parseSearchPage, Hebrew layout', () => {
     expect(() => parseSearchPage(hebrewPage(hebrewEntry({ hebrew: 'גֶּפֶל', pos: 'noun', meaning: '&#128640;' })))).toThrow(/layout/);
   });
 
+  it('leaves no tag behind, closed, nested or cut off, and keeps an escaped angle bracket', () => {
+    const meaningOf = (meaning: string) => parseSearchPage(hebrewPage(hebrewEntry({ hebrew: 'גֶּפֶל', pos: 'noun', meaning })))[0]?.meaning;
+    expect(meaningOf('gl<b title="x">e</b>b')).toBe('gleb');
+    expect(meaningOf('gleb <scr<script>')).toBe('gleb');
+    expect(meaningOf('gleb <script src="x"')).toBe('gleb');
+    expect(meaningOf('gleb &lt; blorp')).toBe('gleb < blorp');
+  });
+
   it('is read by the app importer as a verb with its binyan and a noun with its gender', () => {
     const { rows } = parseImport(toTsv(parseSearchPage(hebrewPage(VERB, NOUN, NOUN_FEMININE))));
     expect(rows).toEqual([

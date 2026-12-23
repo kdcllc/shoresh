@@ -54,8 +54,14 @@ function decodeEntities(text: string): string {
   });
 }
 
+/** Drops every tag, and everything after a `<` that is never closed, so no `<` is left. */
+function stripTags(html: string): string {
+  const [text = '', ...tags] = html.split('<');
+  return text + tags.map((tag) => (tag.includes('>') ? tag.slice(tag.indexOf('>') + 1) : '')).join('');
+}
+
 function textOf(html: string): string {
-  return decodeEntities(html.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim();
+  return decodeEntities(stripTags(html)).replace(/\s+/g, ' ').trim();
 }
 
 function cleanMeaning(html: string): string {
