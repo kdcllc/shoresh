@@ -2,8 +2,10 @@
 
 import { useState, type ReactNode } from 'react';
 import { HebrewText } from '../../components/HebrewText';
+import { plainNounSpelling } from '../../domain/morphology/plainSpelling';
 import type { NounCandidate, NounPattern } from '../../domain/morphology/types';
 import type { SeedWord } from '../../domain/types';
+import { BuiltHebrew, PlainLine } from './BuiltHebrew';
 import { RuleNotes } from './ConjugationTable';
 import { MixedText } from './MixedText';
 import { NounForms, type InflectedNoun, type NounFormSaving } from './NounForms';
@@ -68,11 +70,13 @@ export function NounList({
       <li key={row.id} className="noun-item card">
         <div className="noun-head">
           <span id={`noun-hebrew-${row.id}`}>
-            <HebrewText text={row.hebrew} className="noun-hebrew" />
+            <BuiltHebrew text={row.hebrew} plain={plainNounSpelling(row.hebrew)} className="noun-hebrew" />
           </span>
+          <PlainLine text={row.hebrew} plain={plainNounSpelling(row.hebrew)} />
           {row.plural && (
             <span className="noun-plural">
-              plural <HebrewText text={row.plural} />
+              plural <BuiltHebrew text={row.plural} plain={plainNounSpelling(row.plural)} />{' '}
+              <PlainLine text={row.plural} plain={plainNounSpelling(row.plural)} />
             </span>
           )}
           {row.builtIn && <span className="seed-english">{row.builtIn.english}</span>}

@@ -659,6 +659,37 @@ describe('saving and holding a run', () => {
     expect(screen.queryByText('This word is already in your list.')).toBeNull();
   });
 
+  it('saves a found noun when the learner has only its "of" form, spelled the same', async () => {
+    const user = await renderAt('/build?root=שבר');
+    const { singular = '' } = buildNouns('שבר').candidates.find((c) => c.pattern.kind === 'noun') ?? {};
+    const id = await me();
+    await act(async () => {
+      await addWord(id, { hebrew: singular, english: 'break of', partOfSpeech: 'noun', tags: [] });
+    });
+    lookUp.mockImplementation((word) =>
+      Promise.resolve({ word, matches: [{ hebrew: singular, transliteration: 'x', root: 'ש - ב - ר', partOfSpeech: 'Noun – ketel pattern, masculine', meaning: 'break' }], others: [] }),
+    );
+    await user.click(await screen.findByRole('tab', { name: 'Nouns' }));
+    const card = Array.from(document.querySelectorAll<HTMLElement>('.noun-item')).find((c) => c.querySelector('.noun-hebrew')?.textContent === singular) as HTMLElement;
+    await user.click(within(card).getByRole('button', { name: 'Check on Pealim' }));
+    await within(card).findByText('Found on Pealim');
+    expect(within(card).queryByText('Learned')).toBeNull();
+    await user.click(within(card).getByRole('button', { name: 'Add to my words' }));
+    await within(card).findByText('Learned');
+    expect((await listWords(id)).map((w) => w.english).sort()).toEqual(['break', 'break of']);
+  });
+
+  it('shows how a verb form is written without niqqud, only where the letters differ', async () => {
+    const user = await renderAt('/build?root=דבר&binyan=piel');
+    const item = async (group: string, who: string) =>
+      within(await screen.findByRole('region', { name: group })).getByText(who, { selector: '.form-who' }).closest('li') as HTMLElement;
+    expect((await item('Past', 'he')).querySelector('.plain-line')).toHaveTextContent('Without niqqud: דיבר');
+    expect((await item('Present', 'he, I, you (m.)')).querySelector('.plain-line')).toBeNull();
+    expect(document.querySelector('.open-verb .plain-line')).toBeNull();
+    await user.click(screen.getByRole('button', { name: /^Nif'al/ }));
+    await waitFor(() => expect(document.querySelector('.open-verb .plain-line')).toHaveTextContent('Without niqqud: להידבר'));
+  });
+
   it('says a save failed, keeps the Add button, and a retry saves exactly one word', async () => {
     saveNothing.fail = true;
     const user = await renderAt('/build?root=כתב&binyan=hifil');

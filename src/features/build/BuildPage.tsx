@@ -9,15 +9,16 @@ import { useHebrewKeyboard } from '../../components/useHebrewKeyboard';
 import { TabPanel, Tabs } from '../../components/Tabs';
 import { useToast } from '../../components/Toast';
 import { addWord, listWords } from '../../data/db';
-import { planImport, saveImport } from '../../data/importWords';
+import { planImport, saveImport, type ImportOptions } from '../../data/importWords';
 import type { PealimResult } from '../../domain/api';
-import { sameWord } from '../../domain/hebrew';
 import { parseImport } from '../../domain/importParse';
+import { isConstructOf, ownsNounForm, ownsWord, type OwnedWord } from '../../domain/learned';
 import { conjugate } from '../../domain/morphology/conjugate';
 import { defaultFacts } from '../../domain/morphology/rootClass';
 import { buildNouns } from '../../domain/morphology/nouns';
 import { matchNoun, matchVerb, nounQueries, sameSpelling, verbQueries } from '../../domain/morphology/pealimMatch';
 import { nounFormEnglish, type NounFormSlot } from '../../domain/morphology/nounForms';
+import { plainVerbSpelling } from '../../domain/morphology/plainSpelling';
 import type { Conjugation, FactName, FormSlot, NounFacts, VerbFacts } from '../../domain/morphology/types';
 import { toTsv } from '../../domain/pealim';
 import { BINYANIM, formatRoot, parseRoot, pealimSearchUrl } from '../../domain/roots';
@@ -26,6 +27,7 @@ import type { Binyan, SeedWord } from '../../domain/types';
 import { useAppState } from '../../state/AppState';
 import { seedInput } from '../roots/RootPage';
 import { BinyanList, type BinyanItem } from './BinyanList';
+import { BuiltHebrew, PlainLine } from './BuiltHebrew';
 import { ConjugationTable } from './ConjugationTable';
 import { FactNotice, type FactValue } from './FactNotice';
 import { formsOfNoun, type InflectedNoun } from './NounForms';
@@ -45,6 +47,13 @@ const NO_PATTERN = 'Shoresh cannot build this verb pattern for this root';
 /** Details that apply to the whole root, on both tabs. */
 const ROOT_WIDE: readonly FactName[] = ['sin', 'firstLetter'];
 const NOUN_FACTS: readonly FactName[] = ['sin', 'firstLetter', 'middleVowel', 'intensive', 'lengthens'];
+
+/** The form that names a verb, the infinitive or else the past "he", with its spelling without niqqud. */
+function nameOf({ forms, facts }: Conjugation): { text: string; plain: string } {
+  const slot = forms.infinitive ? 'infinitive' : 'past3ms';
+  const text = forms[slot]?.hebrew ?? '';
+  return { text, plain: plainVerbSpelling(text, slot, facts.binyan) };
+}
 
 interface Chosen {
   root: string;
@@ -124,7 +133,7 @@ export function BuildPage() {
   const chosen = chosenState.root === (root ?? '') ? chosenState : emptyChosen(root ?? '');
   const [selected, setSelected] = useState<{ binyan: Binyan; slot: FormSlot } | null>(null);
   const [showFormal, setShowFormal] = useState(false);
-  const [owned, setOwned] = useState<{ learnerId: string; hebrews: string[] } | null>(null);
+  const [owned, setOwned] = useState<{ learnerId: string; words: OwnedWord[] } | null>(null);
   const [reload, setReload] = useState(0);
   const [adding, setAdding] = useState<string | null>(null);
   const [addFailed, setAddFailed] = useState<string | null>(null);
@@ -138,7 +147,7 @@ export function BuildPage() {
     if (learnerId === undefined) return;
     let cancelled = false;
     void listWords(learnerId).then((all) => {
-      if (!cancelled) setOwned({ learnerId, hebrews: all.map((w) => w.hebrew) });
+      if (!cancelled) setOwned({ learnerId, words: all.map(({ hebrew, english }) => ({ hebrew, english })) });
     });
     return () => {
       cancelled = true;
@@ -210,10 +219,7 @@ export function BuildPage() {
     return rows;
   })();
 
-  const isOwned = (hebrew: string): boolean => {
-    if (owned === null || owned.learnerId !== learnerId) return false;
-    return owned.hebrews.some((h) => sameWord(h, hebrew));
-  };
+  const ownedWords = owned !== null && owned.learnerId === learnerId ? owned.words : [];
 
   function setFact(scope: 'verbs' | 'nouns', name: FactName, value: FactValue | undefined) {
     const put = (facts: Partial<VerbFacts>): Partial<VerbFacts> => {
@@ -257,7 +263,7 @@ export function BuildPage() {
   const runCheck = (items: CheckItem[]) => void check(items);
 
   /** Saves one word; `save` gives how many words were added. `id` names the status that shows the outcome. */
-  async function saveOne(id: string, hebrew: string, save: (learnerId: string) => Promise<number>) {
+  async function saveOne(id: string, { hebrew, english }: OwnedWord, save: (learnerId: string) => Promise<number>) {
     if (learnerId === undefined || adding !== null) return;
     setAdding(id);
     setAddFailed(null);
@@ -265,7 +271,7 @@ export function BuildPage() {
       const added = await save(learnerId);
       focusAfter.current = id;
       // Learned at once: until the list is read again, a second tap must not find the button.
-      if (added > 0) setOwned((prev) => (prev?.learnerId === learnerId ? { ...prev, hebrews: [...prev.hebrews, hebrew] } : prev));
+      if (added > 0) setOwned((prev) => (prev?.learnerId === learnerId ? { ...prev, words: [...prev.words, { hebrew, english }] } : prev));
       toast.show(
         added > 0 ? (
           <>
@@ -286,14 +292,17 @@ export function BuildPage() {
   async function onAdd({ id, seed, match }: View) {
     if (root === null) return;
     if (seed) {
-      await saveOne(id, seed.hebrew, async (learner) => {
+      await saveOne(id, seed, async (learner) => {
         await addWord(learner, seedInput(seed, root));
         return 1;
       });
     } else if (match) {
-      await saveOne(id, match.entry.hebrew, async (learner) => {
-        const rows = await planImport(learner, parseImport(toTsv([match.entry])).rows, { distinguishNiqqud: true });
-        return (await saveImport(learner, rows, 'Pealim', { distinguishNiqqud: true })).added;
+      const english = match.entry.meaning;
+      await saveOne(id, { hebrew: match.entry.hebrew, english }, async (learner) => {
+        // "Book of" can be saved before "book", spelled the same.
+        const options: ImportOptions = { distinguishNiqqud: true, ignore: (word) => isConstructOf(word, english) };
+        const rows = await planImport(learner, parseImport(toTsv([match.entry])).rows, options);
+        return (await saveImport(learner, rows, 'Pealim', options)).added;
       });
     }
   }
@@ -301,8 +310,9 @@ export function BuildPage() {
   async function onAddForm(id: string, noun: InflectedNoun, slot: NounFormSlot) {
     const hebrew = noun.forms.forms[slot]?.hebrew;
     if (root === null || hebrew === undefined) return;
-    await saveOne(id, hebrew, async (learner) => {
-      await addWord(learner, { hebrew, english: nounFormEnglish(slot, noun.english), partOfSpeech: 'noun', gender: noun.gender, root, tags: [] });
+    const english = nounFormEnglish(slot, noun.english);
+    await saveOne(id, { hebrew, english }, async (learner) => {
+      await addWord(learner, { hebrew, english, partOfSpeech: 'noun', gender: noun.gender, root, tags: [] });
       return 1;
     });
   }
@@ -325,7 +335,7 @@ export function BuildPage() {
         kind={kind}
         irregular={kind === 'verb' && conj?.facts.irregular !== undefined}
         ready={ready}
-        owned={isOwned}
+        owned={(hebrew, english) => ownsWord(ownedWords, hebrew, english)}
         adding={adding}
         addFailed={addFailed}
         running={running}
@@ -353,9 +363,9 @@ export function BuildPage() {
   const binyanItems: BinyanItem[] = BINYANIM.map((b) => {
     const c = conjugations.get(b.id);
     const view = verbView(b.id);
-    const hebrew = c?.forms.infinitive?.hebrew ?? c?.forms.past3ms?.hebrew;
+    const spelled = c && nameOf(c);
     const english = view.seed?.english ?? view.match?.entry.meaning;
-    return { id: b.id, name: b.name, label: labelOf(view), ...(hebrew ? { hebrew } : {}), ...(english ? { english } : {}) };
+    return { id: b.id, name: b.name, label: labelOf(view), ...(spelled?.text ? { hebrew: spelled.text, plain: spelled.plain } : {}), ...(english ? { english } : {}) };
   });
   const openView = verbView(binyan);
 
@@ -463,7 +473,8 @@ export function BuildPage() {
                   header={
                     <>
                       <p className="open-verb">
-                        <HebrewText text={conj.forms.infinitive?.hebrew ?? conj.forms.past3ms?.hebrew ?? ''} className="open-verb-hebrew" />
+                        <BuiltHebrew {...nameOf(conj)} className="open-verb-hebrew" />
+                        <PlainLine {...nameOf(conj)} />
                         {(openView.seed?.english ?? openView.match?.entry.meaning) && (
                           <span className="open-verb-english">{openView.seed?.english ?? openView.match?.entry.meaning}</span>
                         )}
@@ -491,7 +502,7 @@ export function BuildPage() {
           </TabPanel>
           <TabPanel idBase="build" id="nouns" active={tab === 'nouns'}>
             <p className="root-help">
-              <Link to="/help#noun-patterns">How noun patterns work</Link>
+              <Link to="/help#noun-patterns">How noun patterns work</Link> · <Link to="/help#plain-spelling">Spelling without niqqud</Link>
             </p>
             {checkBar}
             <FactNotice
@@ -512,7 +523,7 @@ export function BuildPage() {
               notBuilt={nouns?.notBuilt ?? []}
               status={(row, extra) => status(row.id, 'noun', row.builtIn, findNoun(row), extra)}
               formsOf={(row) => formsOfNoun(row, bestMatch(checks[row.id], findNoun(row))?.entry ?? null)}
-              saving={{ ready, owned: isOwned, adding, addFailed, onAdd: (id, noun, slot) => void onAddForm(id, noun, slot) }}
+              saving={{ ready, ownedForm: (noun, slot) => ownsNounForm(ownedWords, noun, slot), adding, addFailed, onAdd: (id, noun, slot) => void onAddForm(id, noun, slot) }}
             />
           </TabPanel>
         </>

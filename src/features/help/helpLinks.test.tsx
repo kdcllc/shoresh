@@ -199,7 +199,7 @@ describe('every /help# address the app uses', () => {
     });
 
     expect([...used].sort()).toEqual(
-      [...BINYANIM.map((b) => `binyan-${b.id}`), 'build-a-word', 'noun-forms', 'noun-patterns', 'weak-roots', 'what-is-a-root'].sort(),
+      [...BINYANIM.map((b) => `binyan-${b.id}`), 'build-a-word', 'noun-forms', 'noun-patterns', 'plain-spelling', 'weak-roots', 'what-is-a-root'].sort(),
     );
 
     await renderApp('/help');

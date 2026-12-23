@@ -2,8 +2,11 @@
 // This file also holds the one set of plain-English labels for slots and facts.
 
 import { useEffect, useRef, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { HebrewText } from '../../components/HebrewText';
+import { BuiltHebrew, PlainLine } from './BuiltHebrew';
 import { MixedText } from './MixedText';
+import { plainVerbSpelling } from '../../domain/morphology/plainSpelling';
 import { RULE_NOTES } from '../../domain/morphology/ruleNotes';
 import { FORM_SLOTS, FORMAL_SLOTS, type Conjugation, type FactName, type FormSlot, type RuleId } from '../../domain/morphology/types';
 
@@ -156,12 +159,19 @@ export function ConjugationTable({
       note.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'nearest' });
     }
   }, [selected]);
+  /** One form as pointed text and as it is written without niqqud. */
+  const spelling = (slot: FormSlot) => {
+    const text = conjugation.forms[slot]?.hebrew ?? '';
+    return { text, plain: plainVerbSpelling(text, slot, conjugation.facts.binyan) };
+  };
   const hasFormal = FORMAL_SLOTS.some((slot) => conjugation.forms[slot]);
   return (
     <div className="conjugation">
       {header}
       {notice}
-      <p className="root-help">Tap a form to see why it looks that way.</p>
+      <p className="root-help">
+        Tap a form to see why it looks that way. <Link to="/help#plain-spelling">Spelling without niqqud</Link>
+      </p>
       {hasFormal && (
         <label className="check-row">
           <input type="checkbox" checked={showFormal} onChange={(e) => onShowFormal(e.target.checked)} />
@@ -202,8 +212,9 @@ export function ConjugationTable({
                       onSelect(slot);
                     }}
                   >
-                    <HebrewText text={conjugation.forms[slot]?.hebrew ?? ''} />
+                    <BuiltHebrew {...spelling(slot)} />
                   </button>
+                  <PlainLine {...spelling(slot)} />
                 </li>
               ))}
             </ul>
@@ -211,7 +222,7 @@ export function ConjugationTable({
               {selected && slots.includes(selected) && conjugation.forms[selected] && (
                 <>
                   <h4>
-                    Why this form? <HebrewText text={conjugation.forms[selected]?.hebrew ?? ''} />
+                    Why this form? <BuiltHebrew {...spelling(selected)} />
                   </h4>
                   <RuleNotes rules={conjugation.forms[selected]?.rules ?? []} />
                 </>

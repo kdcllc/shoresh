@@ -40,6 +40,17 @@ afterEach(() => {
 });
 
 describe('planImport', () => {
+  it('does not count an ignored word as known, in the plan or in the save', async () => {
+    const me = await addLearner('Me');
+    await addWord(me.id, input(SEFER, 'book of'));
+    const options = { distinguishNiqqud: true, ignore: (w: Word) => w.english === 'book of' };
+    expect((await planImport(me.id, [row(1, SEFER, 'book')], { distinguishNiqqud: true }))[0]?.status).toBe('duplicate');
+    const plan = await planImport(me.id, [row(1, SEFER, 'book')], options);
+    expect(await saveImport(me.id, plan, undefined, options)).toEqual({ added: 1 });
+    expect(await saveImport(me.id, plan, undefined, options)).toEqual({ added: 0 });
+    expect(await wordsOf(me.id)).toHaveLength(2);
+  });
+
   it('marks rows new, duplicate (existing word) and problem, in input order', async () => {
     const me = await addLearner('Me');
     await addWord(me.id, input(MELEKH, 'king'));

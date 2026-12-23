@@ -5,7 +5,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
-import { db, ensureDefaultLearner, listWords } from '../../data/db';
+import { db, ensureDefaultLearner, listWords, setSetting } from '../../data/db';
 import type { PealimResult } from '../../domain/api';
 import type { NounForms, NounToInflect } from '../../domain/morphology/nounForms';
 import { buildNouns } from '../../domain/morphology/nouns';
@@ -48,10 +48,10 @@ vi.mock('../../data/db', async (importOriginal) => {
 const FORMS: NounForms = {
   plural: 'סְפָרִים',
   forms: {
-    's.construct': { hebrew: 'סֵפֶר־', rules: ['strong.template'] },
-    's.1s': { hebrew: SIFRI, rules: ['strong.template'] },
-    's.3ms': { hebrew: 'סִפְרוֹ', rules: ['dagesh.soft'] },
-    'p.1s': { hebrew: 'סְפָרַי', rules: ['strong.template'] },
+    's.construct': { hebrew: SEFER, plain: 'ספר', rules: ['strong.template'] },
+    's.1s': { hebrew: SIFRI, plain: 'ספרי', rules: ['strong.template'] },
+    's.3ms': { hebrew: 'סִפְרוֹ', plain: 'ספרו', rules: ['dagesh.soft'] },
+    'p.1s': { hebrew: 'סְפָרַי', plain: 'ספריי', rules: ['strong.template'] },
   },
 };
 
@@ -87,8 +87,8 @@ describe('the forms of a built-in noun', () => {
     expect(document.getElementById(button.getAttribute('aria-controls') ?? '')).toContainElement(document.querySelector('.noun-forms'));
     const shown = (name: string) =>
       Array.from(screen.getByRole('list', { name }).querySelectorAll('.noun-form-word')).map((el) => el.textContent);
-    expect(shown(`Singular ${SEFER}`)).toEqual(['סֵפֶר־book of', `${SIFRI}my book`, 'סִפְרוֹhis book']);
-    expect(shown('Plural סְפָרִים')).toEqual(['סְפָרַיmy books']);
+    expect(shown(`Singular ${SEFER}`)).toEqual([`${SEFER}book of`, `${SIFRI}my book`, 'סִפְרוֹhis book']);
+    expect(shown('Plural סְפָרִים')).toEqual(['סְפָרַיWithout niqqud: ספרייmy books']);
     expect(screen.queryByText(/These forms are built by rule/)).toBeNull();
     expect(screen.getByRole('link', { name: 'How these forms work' })).toHaveAttribute('href', '/help#noun-forms');
     await user.click(button);
@@ -104,7 +104,7 @@ describe('the forms of a built-in noun', () => {
   });
 
   it('leaves out a group with no forms', async () => {
-    inflect.mockImplementation(({ hebrew }) => (hebrew === SEFER ? { forms: { 's.1s': { hebrew: SIFRI, rules: ['strong.template'] } } } : null));
+    inflect.mockImplementation(({ hebrew }) => (hebrew === SEFER ? { forms: { 's.1s': { hebrew: SIFRI, plain: 'ספרי', rules: ['strong.template'] } } } : null));
     const user = await renderNouns();
     await user.click(await formsButton());
     expect(screen.getByRole('heading', { level: 4 })).toHaveTextContent(`Singular ${SEFER}`);
@@ -181,6 +181,52 @@ describe('which words get forms', () => {
     expect(within(card).getByText('Pealim confirms the noun. These forms are built by rule.')).toBeTruthy();
     expect(within(card).getByText('my break')).toBeTruthy();
     expect(lookUp).toHaveBeenCalledTimes(sent);
+  });
+});
+
+describe('a form spelled like the noun itself', () => {
+  const learnedIn = (el: Element | null) => within(el as HTMLElement).queryByText(/^Learned/) !== null;
+  const nounStatus = () => cardOf(SEFER).querySelector('.word-status');
+  const formItem = (english: string) => screen.getByText(english, { selector: '.form-who' }).closest('.noun-form');
+
+  it('"book of" added alone leaves "book" to add, and "book" then becomes learned too', async () => {
+    const user = await renderNouns();
+    await user.click(await formsButton());
+    await user.click(await screen.findByRole('button', { name: `Add ${SEFER}, book of` }));
+    await waitFor(() => expect(learnedIn(formItem('book of'))).toBe(true));
+    expect(learnedIn(nounStatus())).toBe(false);
+    await user.click(within(nounStatus() as HTMLElement).getByRole('button', { name: 'Add to my words' }));
+    await waitFor(() => expect(learnedIn(nounStatus())).toBe(true));
+    expect((await words()).map((w) => w.english).sort()).toEqual(['book', 'book of']);
+  });
+
+  it('"book" added alone leaves "book of" to add', async () => {
+    const user = await renderNouns();
+    await user.click(await formsButton());
+    await user.click(await within(nounStatus() as HTMLElement).findByRole('button', { name: 'Add to my words' }));
+    await waitFor(() => expect(learnedIn(nounStatus())).toBe(true));
+    expect(learnedIn(formItem('book of'))).toBe(false);
+  });
+});
+
+describe('the spelling without niqqud', () => {
+  const texts = (selector: string) => Array.from(document.querySelectorAll(selector)).map((el) => el.textContent);
+
+  it('stands beside a form only when its letters differ', async () => {
+    const user = await renderNouns();
+    await user.click(await formsButton());
+    expect(texts('.noun-forms .plain-line')).toEqual(['Without niqqud: ספריי']);
+    expect(texts('.noun-forms .noun-form-hebrew')).toEqual([SEFER, SIFRI, 'סִפְרוֹ', 'סְפָרַי']);
+    expect(cardOf('סִפּוּר').querySelector('.plain-line')).toHaveTextContent('Without niqqud: סיפור');
+  });
+
+  it('stands in for the pointed forms when niqqud is hidden', async () => {
+    await setSetting('showNiqqud', false);
+    const user = await renderNouns();
+    await user.click(await formsButton('ספר'));
+    await waitFor(() => expect(texts('.noun-forms .noun-form-hebrew')).toEqual(['ספר', 'ספרי', 'ספרו', 'ספריי']));
+    expect(texts('.noun-hebrew')).toContain('סיפור');
+    expect(document.querySelector('.plain-line')).toBeNull();
   });
 });
 

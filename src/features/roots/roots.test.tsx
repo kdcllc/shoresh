@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
@@ -250,6 +250,18 @@ describe('RootPage', () => {
     await screen.findByRole('list', { name: 'Your words' });
     expect(within(seedItem(KATAV)).queryByText('Learned')).toBeNull();
     expect(within(seedItem(KATAV)).getByRole('button', { name: 'Add to my words' })).toBeEnabled();
+  });
+
+  it('a saved "of" form, spelled the same, does not make the noun Learned', async () => {
+    const me = await ensureDefaultLearner();
+    await addWord(me.id, input('סֵפֶר', 'book of', { root: 'ספר' }));
+    await renderAt('/roots/ספר');
+    await screen.findByRole('list', { name: 'Your words' });
+    expect(within(seedItem('סֵפֶר')).queryByText('Learned')).toBeNull();
+    await addWord(me.id, input('סֵפֶר', 'my own note', { root: 'ספר' }));
+    cleanup();
+    await renderAt('/roots/ספר');
+    await waitFor(() => expect(within(seedItem('סֵפֶר')).getByText('Learned')).toBeInTheDocument());
   });
 
   it('leaves no Add button to tap twice while the list is read again', async () => {
