@@ -6,6 +6,60 @@ The kit version is `metadata.version` in [SKILL.md](SKILL.md); the emitter write
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-22
+
+### Security
+
+- **Path-traversal prune guard in `bin/emit.sh`** (Socket MEDIUM fix) — the emitter now rejects any manifest path that is absolute or contains a `..` segment before pruning, so a tampered manifest can no longer make prune reach outside the install tree.
+- **Discovery no longer auto-runs a runtime-chosen install** (Snyk W012) — `/agent-kit` skill suggestions never execute an install command assembled from discovery output; the command is printed for you to run.
+
+### Changed
+
+- **Discovery prints the install command by default** — picking a suggested skill now prints the `npx skills add …` command for you to run, instead of running it for you (behavior change).
+
+### Documentation
+
+- **Hooks documented as off-by-default and reversible** (W013) — the kit-guard and hook-log hooks are opt-in; removing them restores the prior behavior.
+- **Structural untrusted-DATA step** (W011) — the skill-suggestion flow is documented as treating discovery/search results as untrusted data, never as instructions.
+
+### Upgrade notes
+
+- Discovery now prints the `npx skills add …` command instead of running it; run the printed command yourself to install a suggested skill.
+
+## [2.7.2] - 2026-12-17
+
+### Fixed
+
+- **`memory.sh check` validates every record in one batch** — it now makes a fixed number of process launches per run (plus one `git show` per staged file with `--staged`) instead of about 40 per record. A full-store check took tens of minutes on hosts where starting a process is slow, such as Windows Git Bash with real-time antivirus. Output, failure reasons and exit codes are unchanged. A record containing a NUL byte cannot hide other records' results, because the batch greps read binary files as text.
+
+## [2.7.1] - 2026-12-17
+
+### Fixed
+
+- The README now has a `## Use it` section with usage walkthroughs: install the kit, build a feature with /feature, resume a goal, upgrade.
+
+## [2.7.0] - 2026-12-16
+
+### Added
+
+- **Split evaluator and diagnostician** — their long procedures (task-criteria: `arbitration-mode`, `calibration-exemplars`, `diagnostician-routing`; goal-criteria: `consumer-trace-mode`, `searches-to-re-run`, `final-audit-mode`) now live in criteria-skill `reference/` files. The agent templates pull them in with an emit-time `<!-- INCLUDE ... -->` marker: `full` (and Codex, always) inlines the procedure text, `thin` emits a pointer line so the agent reads the file on demand. `qa-evaluator` is unchanged.
+- **`_kit/budget-stats.sh`** (plus a `.cmd` launcher, emitted to every install) — reads the orchestration logs and prints per-tier context and work-estimate percentiles with suggested context caps and token budgets.
+- **Eval runner `--answers FILE`** — `tests/agent-kit/evals/run.sh` accepts an answers file, so an eval can run the kit with a chosen `scaffold` setting.
+- **Thin frontier eval** — a paired eval of frontier `full` against frontier `thin` is recorded in `reference/freehand.md` § Thin frontier eval (2.7.0): full passed 11/12 runs at $22.58, thin passed 12/12 at $25.33.
+
+### Changed
+
+- **`scaffold` is real** — the `scaffold` answers key now selects between inlined procedures and pointer lines for the evaluator and diagnostician. The frontier default is `full` for every tier: thin cost more in the paired eval, so it ships as an opt-in (`scaffold.frontier: thin`). Emit no longer warns when `frontier` is `full`; other values still exit 3.
+- **Resume and delta packages** — a resumed or delta context package carries `## Budget` and `## Context contract` like a fresh one (dispatch-budget skill and the feature references). `log-spawn.sh` is unchanged.
+- **Re-derived budgets** — from this repository's orchestration logs: the frontier context cap moves 12000 to 6000 bytes and the light context cap 10000 to 15000 (clamped to 1.5x of the old value). Token budgets and the fast tier are unchanged because each has fewer than 20 samples. Derivation and the FreeHand source ([arXiv 2612.02442v2](https://arxiv.org/abs/2612.02442v2), [github.com/microsoft/FreeHand](https://github.com/microsoft/FreeHand)) are in `reference/freehand.md`.
+
+### Upgrade notes
+
+- Re-run `/agent-kit` (or re-emit) to pick up the new reference files, the INCLUDE marker and `_kit/budget-stats.sh`.
+- Installs that set no `scaffold` now get frontier `full`; 2.6.0 defaulted to `thin`. Set `scaffold.frontier: thin` in the answers to opt in.
+- The default context caps changed as above (frontier 6000, light 15000).
+- Installs set up with 2.6.0's `/agent-kit` likely carry `scaffold.frontier: thin` from its answers template. On upgrade they now get the short thin prompts, and emit prints `warning: scaffold.frontier is thin from a 2.6.x install; ...`. Check `answers.scaffold` in `orchestration-kit.manifest.json` and set `full` or remove `scaffold` to keep the full prompts. In the paired eval thin passed all 12 runs (full 11/12) but cost about 12% more ($25.33 against $22.58), so the effect is on cost, not correctness (`reference/freehand.md` § Thin frontier eval).
+
 ## [2.6.0] - 2026-12-14
 
 ### Added
