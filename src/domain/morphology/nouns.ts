@@ -447,7 +447,9 @@ function compute(bare: string, f: Resolved): Computed {
     const rules = [...built.rules];
     for (const r of spelled.rules) if (!rules.includes(r)) rules.push(r);
     const candidate: NounCandidate = { root: bare, pattern, singular: renderCells(spelled.cells), rules };
-    if (built.plural) candidate.plural = renderCells(spellCells(splitVav(built.plural)).cells);
+    const known = KNOWN_PLURALS[candidate.singular];
+    if (known) candidate.plural = known.normalize('NFC');
+    else if (built.plural) candidate.plural = renderCells(spellCells(splitVav(built.plural)).cells);
     candidates.push(candidate);
   }
   return { candidates, notBuilt };
@@ -478,6 +480,9 @@ function builtInFacts(bare: string): NounFacts {
   if (sin) out.sin = sin;
   return out;
 }
+
+/** Plurals that the shape of the noun does not give. */
+const KNOWN_PLURALS: Readonly<Record<string, string>> = { ['מִקְרָא'.normalize('NFC')]: 'מִקְרָאוֹת' };
 
 /**
  * Builds every noun, adjective and action noun the engine knows for a root. Facts come from `facts`,
