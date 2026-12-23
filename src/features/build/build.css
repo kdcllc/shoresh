@@ -40,12 +40,15 @@
 .build-page .binyan-pick select,
 .build-page .tab,
 .build-page .form-button,
-.build-page .word-status {
+.build-page .word-status,
+.build-page .noun-form-actions,
+.build-page .forms-button {
   scroll-margin-block-end: 6rem;
 }
 
 .build-page .form-list,
 .build-page .noun-items,
+.build-page .noun-form-list,
 .build-page .not-built,
 .build-page .rule-notes {
   list-style: none;
@@ -196,4 +199,55 @@
 
 .build-page .form-notes {
   grid-column: 1 / -1;
+}
+
+.build-page .noun-forms {
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border);
+}
+
+.build-page .noun-forms h4 {
+  margin-block: var(--space-4) var(--space-2);
+}
+
+.build-page .noun-form-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  align-items: start;
+  column-gap: var(--space-4);
+}
+
+/* Holds the visually hidden names of its buttons. */
+.build-page .noun-form {
+  position: relative;
+  min-inline-size: 0;
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.build-page .noun-form-word,
+.build-page .noun-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.build-page .noun-form-actions {
+  margin-block-start: var(--space-1);
+}
+
+.build-page .noun-form-hebrew {
+  font-size: 1.5rem;
+}
+
+.build-page .forms-button,
+.build-page .noun-form-word > * {
+  min-inline-size: 0;
+}
+
+.build-page .noun-form .rule-notes {
+  margin-block-start: var(--space-3);
 }

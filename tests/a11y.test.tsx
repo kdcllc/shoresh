@@ -4,11 +4,20 @@
 // No network: nothing here fetches.
 
 import { cleanup, fireEvent, queryAllByRole, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../src/App';
 import appSource from '../src/App.tsx?raw';
 import { addLearner, addWord, db, ensureDefaultLearner, saveStory, setSetting } from '../src/data/db';
 import type { Story, WordInput } from '../src/domain/types';
+
+// Small fixed forms, so these checks do not depend on the engine.
+vi.mock('../src/domain/morphology/nounForms', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/domain/morphology/nounForms')>()),
+  inflectNoun: ({ hebrew }: { hebrew: string }) =>
+    hebrew === 'סֵפֶר'
+      ? { plural: 'סְפָרִים', forms: { 's.construct': { hebrew: 'סֵפֶר', rules: ['strong.template'] }, 's.1s': { hebrew: 'סִפְרִי', rules: ['strong.template'] }, 'p.1s': { hebrew: 'סְפָרַי', rules: ['strong.template'] } } }
+      : null,
+}));
 
 // Original test words with full niqqud.
 const KATAV = 'כָּתַב'; // he wrote (seed verb of the root כתב)
@@ -171,6 +180,18 @@ const ROUTES: Route[] = [
       fireEvent.click(await screen.findByRole('tab', { name: 'Nouns' }));
       await screen.findByRole('tabpanel', { name: 'Nouns' });
       await openGuessNotice();
+    },
+    hebrew: () => true,
+  },
+  {
+    name: '/build (Nouns tab, forms of a noun open)',
+    pattern: '/build',
+    path: () => '/build?root=ספר',
+    ready: async () => {
+      fireEvent.click(await screen.findByRole('tab', { name: 'Nouns' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Forms:/ }));
+      fireEvent.click(await screen.findByRole('button', { name: /^Why\? סִפְרִי/ }));
+      await screen.findAllByRole('button', { name: /^Add סְפָרַי/ });
     },
     hebrew: () => true,
   },

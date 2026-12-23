@@ -6,7 +6,7 @@ const words = (s: string) => s.trim().split(/\s+/).length;
 
 describe('RULE_NOTES', () => {
   it('has a title, a short text and a Hebrew example for every rule', () => {
-    expect(entries.length).toBe(32);
+    expect(entries.length).toBe(39);
     for (const [id, note] of entries) {
       expect(note.title.length, id).toBeGreaterThan(0);
       expect(words(note.title), id).toBeLessThanOrEqual(6);

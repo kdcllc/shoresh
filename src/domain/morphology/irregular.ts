@@ -129,6 +129,7 @@ const ROWS: Readonly<Record<IrregularId, Row>> = {
 /** Single forms stored for a root that is otherwise built by rule: `root/binyan` then slot. */
 const STORED_FORMS: Readonly<Record<string, Partial<Record<FormSlot, string>>>> = {
   'הנה/nifal': { infinitive: 'לֵיהָנוֹת' },
+  'מדד/paal': { imperativeMs: 'מוֹד', imperativeFs: 'מוֹדִּי', imperativeP: 'מוֹדּוּ' },
 };
 
 /** The stored single forms of a root in a binyan, if it has any. */

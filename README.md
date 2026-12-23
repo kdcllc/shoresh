@@ -34,11 +34,13 @@ words you know into short reading stories.
   each form looks the way it does. It works offline. Built-in words are marked; any other word
   is marked "Possible word, not confirmed" until it is found on Pealim. A signed-in learner can
   check one word, or all words on the open tab, on Pealim, and add a word that is built-in or
-  found.
-- **Help**: short lessons on roots, binyanim, tenses, weak roots, noun patterns, what the labels
-  mean and typing Hebrew, with a step-by-step lesson that builds words from a root. Help opens
-  from the question mark in the header of every screen once you are in, and Roots, a root's
-  page and Build words link to the matching lesson.
+  found. A built-in noun, or a noun found on Pealim, also opens its “book of” and “my book”
+  forms, each with its reason and an Add button. For a found noun, Pealim confirms the noun, not
+  each of these forms.
+- **Help**: short lessons on roots, binyanim, tenses, weak roots, noun patterns, “book of” and
+  “my book”, what the labels mean and typing Hebrew, with a step-by-step lesson that builds words
+  from a root. Help opens from the question mark in the header of every screen once you are in,
+  and Roots, a root's page and Build words link to the matching lesson.
 - **Stories**: short Hebrew stories built from your own words, with English under each line
   and your learned words highlighted. The screen has three tabs: **Build**, **From AI chat**
   (copy a prompt for any AI chat and save the story you paste back) and **Saved**. On Build

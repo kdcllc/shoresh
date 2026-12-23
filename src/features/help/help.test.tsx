@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../../App';
 import { db } from '../../data/db';
 import { conjugate } from '../../domain/morphology/conjugate';
+import { inflectNoun } from '../../domain/morphology/nounForms';
 import { buildNouns, NOUN_PATTERNS } from '../../domain/morphology/nouns';
 import { RULE_NOTES } from '../../domain/morphology/ruleNotes';
 import { FORM_SLOTS } from '../../domain/morphology/types';
@@ -17,7 +18,7 @@ import { BINYANIM, formatRoot } from '../../domain/roots';
 import type { Binyan } from '../../domain/types';
 import { allSeedWords } from '../../domain/seed';
 import indexHtml from '../../../index.html?raw';
-import { formOf, HELP_LESSONS, HELP_REFERENCE, MAX_PART_WORDS, RELIABILITY_TEXT } from './helpContent';
+import { formOf, HELP_LESSONS, HELP_REFERENCE, MAX_PART_WORDS, NOUN_FORM_EXAMPLES, RELIABILITY_TEXT } from './helpContent';
 
 beforeEach(async () => {
   await db.delete();
@@ -49,7 +50,7 @@ describe('the Help page content', () => {
     expect(document.title).toBe('Help · Shoresh');
     const headings = within(page()).getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(headings.slice(0, HELP_LESSONS.length)).toEqual(HELP_LESSONS.map((l) => l.title));
-    expect(headings.slice(0, 12)).toEqual([
+    expect(headings.slice(0, 13)).toEqual([
       'What a root is',
       'What a binyan is',
       'The seven binyanim',
@@ -59,6 +60,7 @@ describe('the Help page content', () => {
       'Future tense and commands',
       'Weak roots',
       'Noun patterns',
+      '“Book of” and “my book”',
       'What the labels mean',
       'Typing Hebrew',
       'All noun patterns',
@@ -191,6 +193,7 @@ function allowedHebrew(): Set<string> {
   for (const b of BINYANIM) tokens(b.hebrew).forEach((t) => allowed.add(t));
   for (const p of NOUN_PATTERNS) tokens(`${p.hebrewName} ${p.meaning}`).forEach((t) => allowed.add(t));
   for (const n of Object.values(RULE_NOTES)) tokens(`${n.title} ${n.text} ${n.example}`).forEach((t) => allowed.add(t));
+  for (const w of Object.values(NOUN_FORM_EXAMPLES)) tokens(w).forEach((t) => allowed.add(t));
   return allowed;
 }
 
@@ -319,5 +322,16 @@ describe('the lists and examples', () => {
   it('does not crash on an address with a stray percent sign', async () => {
     await renderHelp('/help#100%');
     expect(screen.getByRole('heading', { level: 1, name: 'Help' })).toBeTruthy();
+  });
+});
+
+describe('the lesson on noun forms', () => {
+  it('shows the forms the engine builds', () => {
+    const w = NOUN_FORM_EXAMPLES;
+    const book = inflectNoun({ hebrew: w.book, gender: 'masculine', plural: w.books });
+    expect(book?.forms['s.1s']?.hebrew).toBe(w.myBook);
+    expect(book?.forms['p.construct']?.hebrew).toBe(w.booksOf);
+    expect(w.pupilsBooks.startsWith(`${w.booksOf} `)).toBe(true);
+    expect(inflectNoun({ hebrew: w.thing, gender: 'masculine' })?.forms['s.construct']?.hebrew).toBe(w.thingOf);
   });
 });
