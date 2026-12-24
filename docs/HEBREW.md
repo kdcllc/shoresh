@@ -66,6 +66,11 @@ binyan and facts about the verb (`types.ts`, `conjugate.ts`). Rules for the buil
 - Known limits are the ones the Help page lists (`src/features/help/helpContent.tsx`, "What the
   rules do not cover").
 
+**English of verb forms** (`verbFormEnglish`, `src/domain/morphology/verbEnglish.ts`): made from the verb's own English, like "I wrote" or
+"he will write" from "to write". The meaning is the built-in verb's, or else the one Pealim
+confirmed. With no known meaning, or one whose first sense does not start with "to ", a form gets
+no English. No meaning is invented.
+
 ### Spelling without niqqud
 
 `src/domain/morphology/plainSpelling.ts` turns a pointed word into its everyday spelling
@@ -173,10 +178,16 @@ what its keys say and reorders nothing.
 - Pealim may be **linked**, with the root's bare letters as the query:
   `https://www.pealim.com/search/?q=<root>` (for example
   `https://www.pealim.com/search/?q=כתב`). Following the link is the user's action.
-- A signed-in learner may look up a word they type, or a built word they choose to check. The
+- A signed-in learner may look up a word they type, or a built word they choose to check. Build
+  words also checks some words without a tap, when accounts are on, the learner is signed in and
+  the browser is online: the words on the screen that are not built in and not yet checked (the
+  open verb, or the nouns on the **Nouns** tab). Each is checked this way at most once for a root
+  and its chosen details, and a failed word is not retried by itself. After a check stops with a message, no
+  more checks start by themselves until the root or a chosen detail changes
+  (`src/features/build/BuildPage.tsx`). With accounts off, nothing is sent without a tap. The
   app's API makes one request to Pealim for each search. A second spelling is tried only when
   the first finds nothing (`src/features/build/useWordCheck.ts`,
-  `src/domain/morphology/pealimMatch.ts`). Nothing is sent without a tap. The API stores
+  `src/domain/morphology/pealimMatch.ts`). The API stores
   nothing from it on the server, and only the entries the learner picks are saved, to their own
   list. The results of a check are kept in memory only, until the page is left or the root or a
   chosen detail changes. A found word is saved as Pealim spells it, with the source `Pealim`

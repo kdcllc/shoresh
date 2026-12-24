@@ -7,6 +7,7 @@ import { HebrewText } from '../../components/HebrewText';
 import { BuiltHebrew, PlainLine } from './BuiltHebrew';
 import { MixedText } from './MixedText';
 import { plainVerbSpelling } from '../../domain/morphology/plainSpelling';
+import { verbFormEnglish } from '../../domain/morphology/verbEnglish';
 import { RULE_NOTES } from '../../domain/morphology/ruleNotes';
 import { FORM_SLOTS, FORMAL_SLOTS, type Conjugation, type FactName, type FormSlot, type RuleId } from '../../domain/morphology/types';
 
@@ -136,6 +137,7 @@ export function ConjugationTable({
   onSelect,
   header,
   notice,
+  meaning,
 }: {
   conjugation: Conjugation;
   showFormal: boolean;
@@ -146,6 +148,8 @@ export function ConjugationTable({
   header: ReactNode;
   /** The notice of guesses, between the verb and the table. */
   notice: ReactNode;
+  /** The open verb's English meaning; without it no form gets an English line. */
+  meaning?: string;
 }) {
   // The note to bring into view once a tap has opened it; closing, or any other change, leaves it null.
   const reveal = useRef<string | null>(null);
@@ -199,24 +203,28 @@ export function ConjugationTable({
           <section key={group.id} className="form-group" aria-labelledby={`form-group-${group.id}`}>
             <h3 id={`form-group-${group.id}`}>{group.title}</h3>
             <ul className="form-list">
-              {slots.map((slot) => (
-                <li key={slot} className="form-item">
-                  <span className="form-who">{showFormal ? SLOT_LABELS[slot] : (PLAIN_LABELS[slot] ?? SLOT_LABELS[slot])}</span>
-                  <button
-                    type="button"
-                    className="form-button"
-                    aria-pressed={selected === slot}
-                    aria-controls={`form-notes-${group.id}`}
-                    onClick={() => {
-                      reveal.current = selected === slot ? null : `form-notes-${group.id}`;
-                      onSelect(slot);
-                    }}
-                  >
-                    <BuiltHebrew {...spelling(slot)} />
-                  </button>
-                  <PlainLine {...spelling(slot)} />
-                </li>
-              ))}
+              {slots.map((slot) => {
+                const english = meaning ? verbFormEnglish(slot, meaning) : null;
+                return (
+                  <li key={slot} className="form-item">
+                    <span className="form-who">{showFormal ? SLOT_LABELS[slot] : (PLAIN_LABELS[slot] ?? SLOT_LABELS[slot])}</span>
+                    <button
+                      type="button"
+                      className="form-button"
+                      aria-pressed={selected === slot}
+                      aria-controls={`form-notes-${group.id}`}
+                      onClick={() => {
+                        reveal.current = selected === slot ? null : `form-notes-${group.id}`;
+                        onSelect(slot);
+                      }}
+                    >
+                      <BuiltHebrew {...spelling(slot)} />
+                    </button>
+                    <PlainLine {...spelling(slot)} />
+                    {english !== null && <span className="form-english">{english}</span>}
+                  </li>
+                );
+              })}
             </ul>
             <div id={`form-notes-${group.id}`} className="form-notes" aria-live="polite">
               {selected && slots.includes(selected) && conjugation.forms[selected] && (
