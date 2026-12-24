@@ -32,10 +32,14 @@ words you know into short reading stories.
 - **Build words**: open it from **Roots** or from a root's page. Type a root and see its verbs
   (all seven binyanim; for a 4-letter root, pi'el, pu'al and hitpa'el), its nouns, and why
   each form looks the way it does. It works offline. Built-in words are marked; any other word
-  is marked "Possible word, not confirmed" until it is found on Pealim. A signed-in learner can
-  check one word, or all words on the open tab, on Pealim, and add a word that is built-in or
-  found. A built-in noun, or a noun found on Pealim, also opens its “book of” and “my book”
-  forms, each with its reason and an Add button. For a found noun, Pealim confirms the noun, not
+  is marked "Possible word, not confirmed" until it is found on Pealim. When a verb's English
+  meaning is known, each form in its table has its English under the Hebrew ("I wrote", "he will
+  write"). When you are signed in and online, Build words checks on Pealim, without a tap, the
+  words on the screen that are not built in and not yet checked: the verb you open, and the
+  nouns when you open the **Nouns** tab. **Check on Pealim** and **Check all** check the rest.
+  A noun that is built in or found shows its English. A signed-in learner can add a word that is
+  built-in or found. A built-in noun, or a noun found on Pealim, also opens its “book of” and
+  “my book” forms, each with its reason and an Add button. For a found noun, Pealim confirms the noun, not
   each of these forms. When a word has more letters in everyday spelling, Build words shows that
   spelling too (דִּבּוּר is written דיבור).
 - **Help**: short lessons on roots, binyanim, tenses, weak roots, noun patterns, “book of” and
@@ -160,9 +164,10 @@ plans tasks and hands them to implementer and evaluator agents. See
 ## Credits
 
 - Root search links point to [Pealim](https://www.pealim.com/). Pealim is linked, not
-  copied: no Pealim content is included in this app. The lookup, and the check of a word
-  from Build words, fetch from Pealim only when a signed-in learner asks, and keep only the
-  entries they pick. The forms in Build words come from the app's own rules and its own short
+  copied: no Pealim content is included in this app. The lookup fetches from Pealim only when a
+  signed-in learner asks. Build words fetches when they ask, and also by itself for the words on
+  their screen that it has not checked. Both keep only the entries the learner picks. The forms
+  in Build words come from the app's own rules and its own short
   list of irregular verbs; no conjugation table is copied. Seed words, root families and story
   frames are original.
 - Hebrew text uses the Noto Sans Hebrew font (via Fontsource), bundled with the app.

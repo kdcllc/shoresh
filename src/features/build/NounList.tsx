@@ -17,6 +17,8 @@ export interface NounRow {
   plural?: string;
   builtIn?: SeedWord;
   candidate?: NounCandidate;
+  /** The meaning shown beside the word: its own for a built-in word, else what Pealim confirmed. */
+  english?: string;
 }
 
 export function NounList({
@@ -79,7 +81,7 @@ export function NounList({
               <PlainLine text={row.plural} plain={plainNounSpelling(row.plural)} />
             </span>
           )}
-          {row.builtIn && <span className="seed-english">{row.builtIn.english}</span>}
+          {row.english && <span className="seed-english">{row.english}</span>}
         </div>
         {candidate && (
           <p className="root-help">

@@ -1,5 +1,6 @@
 // "Build words" (`/build?root=כתב&binyan=paal`): the verbs and nouns the engine builds from a root,
-// why each form is built that way, and what Pealim confirms. Nothing is sent without a tap.
+// why each form is built that way, and what Pealim confirms. When signed in, the words on screen whose
+// meaning is unknown are checked on Pealim; other words are sent only after a tap.
 
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -24,6 +25,7 @@ import { toTsv } from '../../domain/pealim';
 import { BINYANIM, formatRoot, parseRoot, pealimSearchUrl } from '../../domain/roots';
 import { findFamily } from '../../domain/seed';
 import type { Binyan, SeedWord } from '../../domain/types';
+import { useAccount } from '../../state/AccountState';
 import { useAppState } from '../../state/AppState';
 import { seedInput } from '../roots/RootPage';
 import { BinyanList, type BinyanItem } from './BinyanList';
@@ -127,6 +129,7 @@ export function BuildPage() {
     BINYANIM.find((b) => b.id === params.get('binyan'))?.id ?? (root !== null && Array.from(root).length === 4 ? 'piel' : 'paal');
   const { learner, version } = useAppState();
   const learnerId = learner?.id;
+  const { mode, account } = useAccount();
   const toast = useToast();
   const [tab, setTab] = useState<Tab>('verbs');
   const [chosenState, setChosen] = useState<Chosen>(() => emptyChosen(root ?? ''));
@@ -260,7 +263,37 @@ export function BuildPage() {
   ).filter((i): i is CheckItem => i !== null && (checks[i.id] === undefined || checks[i.id]?.state === 'failed'));
   /** The current or last run was for several words: the check bar speaks for all of them. */
   const manyChecked = progress.total > 1;
-  const runCheck = (items: CheckItem[]) => void check(items);
+
+  // ---- checks Shoresh starts itself ----
+  /** The words already sent for this root and these details, and whether a run stopped with a message. */
+  const autoTried = useRef({ key: resetKey, ids: new Set<string>(), stopped: false });
+  const triedNow = () => {
+    if (autoTried.current.key !== resetKey) autoTried.current = { key: resetKey, ids: new Set(), stopped: false };
+    return autoTried.current;
+  };
+  const runCheck = (items: CheckItem[]) => {
+    // Whatever is sent once, by a tap too, is not sent again unasked: not after a failure or Stop.
+    if (!running) for (const item of items) triedNow().ids.add(item.id);
+    void check(items);
+  };
+
+  // No dependency list: the words on screen are worked out anew on every render, and `ids` stops repeats.
+  useEffect(() => {
+    const tried = triedNow();
+    if (stopMessage !== null) tried.stopped = true;
+    if (mode !== 'required' || account === null || navigator.onLine === false || running || tried.stopped) return;
+    const onScreen = tab === 'nouns' ? nounRows.map(nounItem) : [seedVerb(binyan) ? null : verbItem(binyan)];
+    const items = onScreen.filter((i): i is CheckItem => i !== null && checks[i.id] === undefined && !tried.ids.has(i.id));
+    if (items.length === 0) return;
+    let cancelled = false;
+    // Sent a moment later: StrictMode's trial unmount would otherwise drop the answers of a run started on mount.
+    queueMicrotask(() => {
+      if (!cancelled) runCheck(items);
+    });
+    return () => {
+      cancelled = true;
+    };
+  });
 
   /** Saves one word; `save` gives how many words were added. `id` names the status that shows the outcome. */
   async function saveOne(id: string, { hebrew, english }: OwnedWord, save: (learnerId: string) => Promise<number>) {
@@ -368,6 +401,7 @@ export function BuildPage() {
     return { id: b.id, name: b.name, label: labelOf(view), ...(spelled?.text ? { hebrew: spelled.text, plain: spelled.plain } : {}), ...(english ? { english } : {}) };
   });
   const openView = verbView(binyan);
+  const openEnglish = openView.seed?.english ?? openView.match?.entry.meaning;
 
   // After a check of one noun its card says why it failed; the bar does not say it a second time.
   const saidOnCard =
@@ -466,6 +500,7 @@ export function BuildPage() {
               <>
                 <ConjugationTable
                   conjugation={conj}
+                  meaning={openEnglish}
                   showFormal={showFormal}
                   onShowFormal={setShowFormal}
                   selected={slotOfOpen}
@@ -475,9 +510,7 @@ export function BuildPage() {
                       <p className="open-verb">
                         <BuiltHebrew {...nameOf(conj)} className="open-verb-hebrew" />
                         <PlainLine {...nameOf(conj)} />
-                        {(openView.seed?.english ?? openView.match?.entry.meaning) && (
-                          <span className="open-verb-english">{openView.seed?.english ?? openView.match?.entry.meaning}</span>
-                        )}
+                        {openEnglish && <span className="open-verb-english">{openEnglish}</span>}
                       </p>
                       {status(`v:${binyan}`, 'verb', seedVerb(binyan), (r) => matchVerb(conj, r))}
                     </>
@@ -519,7 +552,10 @@ export function BuildPage() {
             />
             <NounList
               key={root}
-              rows={nounRows}
+              rows={nounRows.map((row) => {
+                const english = row.builtIn?.english ?? bestMatch(checks[row.id], findNoun(row))?.entry.meaning;
+                return english ? { ...row, english } : row;
+              })}
               notBuilt={nouns?.notBuilt ?? []}
               status={(row, extra) => status(row.id, 'noun', row.builtIn, findNoun(row), extra)}
               formsOf={(row) => formsOfNoun(row, bestMatch(checks[row.id], findNoun(row))?.entry ?? null)}

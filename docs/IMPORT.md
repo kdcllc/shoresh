@@ -15,13 +15,20 @@ The **Paste or file** tab fetches nothing. It reads only the text you paste or t
 the box, or the file you pick. Shoresh never connects to Duolingo and cannot read your
 Duolingo account.
 
-Shoresh reaches Pealim in two places. In both, it does so only when you are signed in and
-ask for it.
+Shoresh reaches Pealim in two places. In both, it does so only when you are signed in.
+**Look up words** waits for you to ask. **Build words** also checks the words on the screen
+by itself.
 
 - **Look up words** (the tab of that name): when you press **Look up**, the words you typed are
   sent, one at a time, to the Shoresh API, which asks Pealim for each one.
-- **Build words** (open it from **Roots**): a word is sent only after you tap **Check on
-  Pealim** or **Check all**. The words go one at a time, through the same API. For a verb Shoresh
+- **Build words** (open it from **Roots**): when you are signed in and online, Shoresh checks,
+  without a tap, the words on the screen that are not built in and not yet checked: the verb
+  you open (and the next one when you open another binyan), and the built nouns when you open
+  the **Nouns** tab. Each word is checked this way at most once for the same root and chosen
+  details. A failed word is not tried again by itself; its **Check on Pealim** button stays.
+  If a check stops with a message (for example, the daily limit), no more run by themselves
+  until you change the root or a chosen detail. **Check on Pealim**, **Check all** and **Stop**
+  work too. The words go one at a time, through the same API. For a verb Shoresh
   sends its infinitive (for pu'al and huf'al, the "he" past). For a noun it sends the singular.
   Both are written without niqqud. A second spelling is sent only when the first finds nothing.
   The limits below are the same, and each search counts toward the 300 a day. A word found on
@@ -54,6 +61,8 @@ Limits, set by the API (`api/src/functions/pealim.ts`):
   screen spaces its requests to fit and waits when the server asks it to.
 - If Pealim answers with a 403 or 429, the lookup pauses for 10 minutes for everyone.
 - Lookups work only when you are signed in.
+- On **Build words**, opening a root's **Nouns** tab can send a lookup for each built noun not
+  yet checked (two when the first finds nothing). These count toward the 300 a day.
 
 Saved lookups are imported like pasted text, with the source **Pealim**.
 

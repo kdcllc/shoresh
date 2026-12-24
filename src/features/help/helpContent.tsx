@@ -455,7 +455,7 @@ export const HELP_LESSONS: readonly HelpLesson[] = [
         title: 'Why a possible word may not exist',
         body: (
           <p>
-            Shoresh builds shapes from rules. A shape can be correct and still not be used: each root uses only some of the binyanim and noun shapes, and leaves the others unused. Only a tap on "Check on Pealim" or "Check all" asks the website. Nothing is sent before that.
+            Shoresh builds shapes from rules. A shape can be correct and still not be used: each root uses only some of the binyanim and noun shapes, and leaves the others unused. When you are signed in, Shoresh asks the website about the words on the screen that it has not checked: the verb you open, and the nouns when you open the Nouns tab. "Check on Pealim" and "Check all" ask about the rest.
           </p>
         ),
       },
